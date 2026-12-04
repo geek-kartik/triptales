@@ -1,0 +1,277 @@
+CREATE TABLE IF NOT EXISTS cached_posts (
+    id TEXT NOT NULL PRIMARY KEY,
+    author_id TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    author_username TEXT NOT NULL,
+    author_avatar_url TEXT NOT NULL,
+    place_id TEXT,
+    title TEXT NOT NULL,
+    story TEXT NOT NULL,
+    category TEXT NOT NULL,
+    tags_csv TEXT NOT NULL,
+    location_name TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    distance_km REAL,
+    image_urls_json TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    average_rating REAL NOT NULL,
+    review_count INTEGER NOT NULL,
+    likes_count INTEGER NOT NULL,
+    is_liked INTEGER NOT NULL,
+    is_bookmarked INTEGER NOT NULL,
+    created_at_epoch_ms INTEGER NOT NULL,
+    updated_at_epoch_ms INTEGER NOT NULL,
+    cached_at_epoch_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cached_places (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    address TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    image_url TEXT NOT NULL,
+    source TEXT NOT NULL,
+    distance_km REAL,
+    average_rating REAL NOT NULL,
+    review_count INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cached_bookmarks (
+    post_id TEXT NOT NULL PRIMARY KEY,
+    sync_status TEXT NOT NULL DEFAULT 'SYNCED',
+    updated_at_epoch_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cached_profile (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    username TEXT NOT NULL,
+    email TEXT NOT NULL,
+    bio TEXT NOT NULL,
+    avatar_url TEXT NOT NULL,
+    home_city TEXT NOT NULL,
+    posts_count INTEGER NOT NULL,
+    reviews_count INTEGER NOT NULL,
+    bookmarks_count INTEGER NOT NULL,
+    created_at_epoch_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cached_interests (
+    category TEXT NOT NULL PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS cached_preferences (
+    id TEXT NOT NULL PRIMARY KEY,
+    discovery_radius_km REAL NOT NULL,
+    location_enabled INTEGER NOT NULL,
+    theme_mode TEXT NOT NULL,
+    profile_public INTEGER NOT NULL,
+    show_exact_distance INTEGER NOT NULL,
+    notify_nearby_posts INTEGER NOT NULL,
+    notify_reviews INTEGER NOT NULL,
+    notify_recommendations INTEGER NOT NULL,
+    deletion_requested INTEGER NOT NULL,
+    sync_status TEXT NOT NULL DEFAULT 'SYNCED'
+);
+
+CREATE TABLE IF NOT EXISTS post_drafts (
+    id TEXT NOT NULL PRIMARY KEY,
+    editing_post_id TEXT,
+    title TEXT NOT NULL,
+    story TEXT NOT NULL,
+    category TEXT NOT NULL,
+    tags_csv TEXT NOT NULL,
+    location_name TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    place_id TEXT,
+    image_urls_json TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    updated_at_epoch_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS search_history (
+    query TEXT NOT NULL PRIMARY KEY,
+    searched_at_epoch_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hidden_posts_local (
+    post_id TEXT NOT NULL PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS blocked_users_local (
+    user_id TEXT NOT NULL PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS pending_sync_actions (
+    id TEXT NOT NULL PRIMARY KEY,
+    action_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at_epoch_ms INTEGER NOT NULL,
+    retry_count INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS cached_reviews (
+    id TEXT NOT NULL PRIMARY KEY,
+    post_id TEXT NOT NULL,
+    place_id TEXT,
+    author_id TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    author_username TEXT NOT NULL,
+    author_avatar_url TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    comment TEXT NOT NULL,
+    created_at_epoch_ms INTEGER NOT NULL,
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_status TEXT NOT NULL DEFAULT 'SYNCED'
+);
+
+CREATE TABLE IF NOT EXISTS local_reports (
+    id TEXT NOT NULL PRIMARY KEY,
+    reporter_id TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    description TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at_epoch_ms INTEGER NOT NULL,
+    sync_status TEXT NOT NULL DEFAULT 'SYNCED'
+);
+
+-- Queries
+selectAllPosts:
+SELECT * FROM cached_posts
+WHERE id NOT IN (SELECT post_id FROM hidden_posts_local)
+  AND author_id NOT IN (SELECT user_id FROM blocked_users_local)
+ORDER BY created_at_epoch_ms DESC;
+
+selectPostById:
+SELECT * FROM cached_posts WHERE id = ?;
+
+upsertPost:
+INSERT OR REPLACE INTO cached_posts(
+    id, author_id, author_name, author_username, author_avatar_url, place_id,
+    title, story, category, tags_csv, location_name, latitude, longitude,
+    distance_km, image_urls_json, rating, average_rating, review_count,
+    likes_count, is_liked, is_bookmarked, created_at_epoch_ms, updated_at_epoch_ms, cached_at_epoch_ms
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deletePostById:
+DELETE FROM cached_posts WHERE id = ?;
+
+selectAllPlaces:
+SELECT * FROM cached_places ORDER BY name ASC;
+
+upsertPlace:
+INSERT OR REPLACE INTO cached_places(
+    id, name, category, description, address, latitude, longitude,
+    image_url, source, distance_km, average_rating, review_count
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectBookmarks:
+SELECT p.*, b.sync_status FROM cached_bookmarks b
+JOIN cached_posts p ON p.id = b.post_id
+WHERE b.sync_status != 'PENDING_REMOVE'
+ORDER BY b.updated_at_epoch_ms DESC;
+
+selectAllBookmarkEntries:
+SELECT * FROM cached_bookmarks;
+
+upsertBookmark:
+INSERT OR REPLACE INTO cached_bookmarks(post_id, sync_status, updated_at_epoch_ms) VALUES (?, ?, ?);
+
+deleteBookmark:
+DELETE FROM cached_bookmarks WHERE post_id = ?;
+
+selectProfile:
+SELECT * FROM cached_profile LIMIT 1;
+
+upsertProfile:
+INSERT OR REPLACE INTO cached_profile(
+    id, name, username, email, bio, avatar_url, home_city,
+    posts_count, reviews_count, bookmarks_count, created_at_epoch_ms
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+clearProfile:
+DELETE FROM cached_profile;
+
+selectInterests:
+SELECT category FROM cached_interests ORDER BY category ASC;
+
+clearInterests:
+DELETE FROM cached_interests;
+
+insertInterest:
+INSERT OR REPLACE INTO cached_interests(category) VALUES (?);
+
+selectPreferences:
+SELECT * FROM cached_preferences WHERE id = 'default';
+
+upsertPreferences:
+INSERT OR REPLACE INTO cached_preferences(
+    id, discovery_radius_km, location_enabled, theme_mode, profile_public,
+    show_exact_distance, notify_nearby_posts, notify_reviews, notify_recommendations,
+    deletion_requested, sync_status
+) VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectDraft:
+SELECT * FROM post_drafts WHERE id = ?;
+
+upsertDraft:
+INSERT OR REPLACE INTO post_drafts(
+    id, editing_post_id, title, story, category, tags_csv, location_name,
+    latitude, longitude, place_id, image_urls_json, rating, updated_at_epoch_ms
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteDraft:
+DELETE FROM post_drafts WHERE id = ?;
+
+selectSearchHistory:
+SELECT * FROM search_history ORDER BY searched_at_epoch_ms DESC LIMIT 12;
+
+upsertSearchHistory:
+INSERT OR REPLACE INTO search_history(query, searched_at_epoch_ms) VALUES (?, ?);
+
+clearSearchHistory:
+DELETE FROM search_history;
+
+insertHiddenPost:
+INSERT OR REPLACE INTO hidden_posts_local(post_id) VALUES (?);
+
+insertBlockedUser:
+INSERT OR REPLACE INTO blocked_users_local(user_id) VALUES (?);
+
+selectPendingSyncActions:
+SELECT * FROM pending_sync_actions ORDER BY created_at_epoch_ms ASC;
+
+insertPendingSyncAction:
+INSERT OR REPLACE INTO pending_sync_actions(id, action_type, payload_json, created_at_epoch_ms, retry_count)
+VALUES (?, ?, ?, ?, ?);
+
+deletePendingSyncAction:
+DELETE FROM pending_sync_actions WHERE id = ?;
+
+selectReviewsForPost:
+SELECT * FROM cached_reviews WHERE post_id = ? ORDER BY created_at_epoch_ms DESC;
+
+upsertReview:
+INSERT OR REPLACE INTO cached_reviews(
+    id, post_id, place_id, author_id, author_name, author_username,
+    author_avatar_url, rating, comment, created_at_epoch_ms, updated_at_epoch_ms, sync_status
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteReviewById:
+DELETE FROM cached_reviews WHERE id = ?;
+
+selectAllReports:
+SELECT * FROM local_reports ORDER BY created_at_epoch_ms DESC;
+
+upsertReport:
+INSERT OR REPLACE INTO local_reports(
+    id, reporter_id, target_type, target_id, reason, description, status,
+    created_at_epoch_ms, sync_status
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);

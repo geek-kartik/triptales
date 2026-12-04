@@ -1,0 +1,44 @@
+name: TripTales
+options:
+  bundleIdPrefix: com.triptales
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  TripTales:
+    type: application
+    platform: iOS
+    sources:
+      - path: TripTales
+    settings:
+      base:
+        INFOPLIST_FILE: TripTales/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.triptales.app
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-l\"c++\""
+          - "-lz"
+          - "-framework"
+          - "CoreFoundation"
+          - "-framework"
+          - "CoreGraphics"
+          - "-framework"
+          - "CoreText"
+          - "-framework"
+          - "Foundation"
+          - "-framework"
+          - "ImageIO"
+          - "-framework"
+          - "Metal"
+          - "-framework"
+          - "QuartzCore"
+          - "-framework"
+          - "TripTalesShared"
+    preBuildScripts:
+      - name: Build KMP Shared Framework
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 --no-daemon
+        basedOnDependencyAnalysis: false

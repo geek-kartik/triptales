@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: triptales-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-triptales}
+      POSTGRES_USER: ${POSTGRES_USER:-triptales}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-triptales_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./server/src/main/resources/db/migration/V1__init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-triptales} -d ${POSTGRES_DB:-triptales}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: triptales-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin};
+      mc mb -p local/${S3_BUCKET:-triptales-media};
+      mc anonymous set download local/${S3_BUCKET:-triptales-media};
+      exit 0;
+      "
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: triptales-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      TRIPTALES_ENV: ${TRIPTALES_ENV:-dev}
+      TRIPTALES_ALLOW_DEMO_AUTH: ${TRIPTALES_ALLOW_DEMO_AUTH:-true}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-triptales}
+      DATABASE_USER: ${POSTGRES_USER:-triptales}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-triptales_dev}
+      STORAGE_MODE: ${STORAGE_MODE:-local}
+      LOCAL_UPLOAD_DIR: /app/uploads
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET:-triptales-media}
+      OSM_OVERPASS_URL: ${OSM_OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      PHOTON_URL: ${PHOTON_URL:-https://photon.komoot.io/api}
+      OSM_ENABLE_EXTERNAL: ${OSM_ENABLE_EXTERNAL:-false}
+    ports:
+      - "8080:8080"
+    volumes:
+      - server_uploads:/app/uploads
+
+volumes:
+  postgres_data:
+  minio_data:
+  server_uploads:

@@ -1,0 +1,107 @@
+[
+  {
+    "moduleId": {
+      "groupAndName": {
+        "group": "org.jetbrains.compose.ui",
+        "name": "ui-uikit"
+      },
+      "componentId": {
+        "type": "module",
+        "group": "org.jetbrains.compose.ui",
+        "name": "ui-uikit"
+      }
+    },
+    "file": "/Users/karthiksrinivasgaddam/Desktop/kmp/triptales/.kotlin/metadata/kotlinTransformedCInteropMetadataLibraries/org.jetbrains.compose.ui-ui-uikit-1.12.2-iosMain-cinterop/org.jetbrains.compose.ui_ui-uikit-cinterop-utils-1wqbHQ.klib",
+    "sourceSetName": "iosMain"
+  },
+  {
+    "moduleId": {
+      "groupAndName": {
+        "group": "org.jetbrains.kotlinx",
+        "name": "atomicfu"
+      },
+      "componentId": {
+        "type": "module",
+        "group": "org.jetbrains.kotlinx",
+        "name": "atomicfu"
+      }
+    },
+    "file": "/Users/karthiksrinivasgaddam/Desktop/kmp/triptales/.kotlin/metadata/kotlinTransformedCInteropMetadataLibraries/org.jetbrains.kotlinx-atomicfu-0.33.0-iosMain-cinterop/org.jetbrains.kotlinx_atomicfu-cinterop-interop-L5XMUw.klib",
+    "sourceSetName": "iosMain"
+  },
+  {
+    "moduleId": {
+      "groupAndName": {
+        "group": "org.jetbrains.skiko",
+        "name": "skiko"
+      },
+      "componentId": {
+        "type": "module",
+        "group": "org.jetbrains.skiko",
+        "name": "skiko"
+      }
+    },
+    "file": "/Users/karthiksrinivasgaddam/Desktop/kmp/triptales/.kotlin/metadata/kotlinTransformedCInteropMetadataLibraries/org.jetbrains.skiko-skiko-0.150.2-iosMain-cinterop/org.jetbrains.skiko_skiko-cinterop-uikit-jIV0nA.klib",
+    "sourceSetName": "iosMain"
+  },
+  {
+    "moduleId": {
+      "groupAndName": {
+        "group": "org.maplibre.nativeffi",
+        "name": "maplibre-native-ffi-runtime-metal"
+      },
+      "componentId": {
+        "type": "module",
+        "group": "org.maplibre.nativeffi",
+        "name": "maplibre-native-ffi-runtime-metal"
+      }
+    },
+    "file": "/Users/karthiksrinivasgaddam/Desktop/kmp/triptales/.kotlin/metadata/kotlinTransformedCInteropMetadataLibraries/org.maplibre.nativeffi-maplibre-native-ffi-runtime-metal-0.202610.0-iosMain-cinterop/maplibre-native-ffi.bindings.kotlin.runtimes_metal-cinterop-maplibreNativeRuntime-5tFbCA.klib",
+    "sourceSetName": "iosMain"
+  },
+  {
+    "moduleId": {
+      "groupAndName": {
+        "group": "org.maplibre.nativeffi",
+        "name": "maplibre-native-ffi"
+      },
+      "componentId": {
+        "type": "module",
+        "group": "org.maplibre.nativeffi",
+        "name": "maplibre-native-ffi"
+      }
+    },
+    "file": "/Users/karthiksrinivasgaddam/Desktop/kmp/triptales/.kotlin/metadata/kotlinTransformedCInteropMetadataLibraries/org.maplibre.nativeffi-maplibre-native-ffi-0.202610.0-iosMain-cinterop/maplibre-native-ffi.bindings_kotlin-cinterop-maplibreNativeC-e0rqFA.klib",
+    "sourceSetName": "iosMain"
+  },
+  {
+    "moduleId": {
+      "groupAndName": {
+        "group": "io.ktor",
+        "name": "ktor-utils"
+      },
+      "componentId": {
+        "type": "module",
+        "group": "io.ktor",
+        "name": "ktor-utils"
+      }
+    },
+    "file": "/Users/karthiksrinivasgaddam/Desktop/kmp/triptales/.kotlin/metadata/kotlinTransformedCInteropMetadataLibraries/io.ktor-ktor-utils-3.6.2-iosMain-cinterop/io.ktor_ktor-utils-cinterop-threadUtils-dt_OmQ.klib",
+    "sourceSetName": "iosMain"
+  },
+  {
+    "moduleId": {
+      "groupAndName": {
+        "group": "io.ktor",
+        "name": "ktor-io"
+      },
+      "componentId": {
+        "type": "module",
+        "group": "io.ktor",
+        "name": "ktor-io"
+      }
+    },
+    "file": "/Users/karthiksrinivasgaddam/Desktop/kmp/triptales/.kotlin/metadata/kotlinTransformedCInteropMetadataLibraries/io.ktor-ktor-io-3.6.2-iosMain-cinterop/io.ktor_ktor-io-cinterop-mutex-MUFWJg.klib",
+    "sourceSetName": "iosMain"
+  }
+]
