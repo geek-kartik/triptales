@@ -95,7 +95,7 @@ class DashboardViewModel(
     }
 
     fun loadFeed(reset: Boolean = true) {
-        _uiState.update { it.copy(isLoading = reset && it.posts.isEmpty(), errorMessage = null) }
+        _uiState.update { it.copy(isLoading = reset, errorMessage = null) }
         viewModelScope.launch {
             loadFeedInternal(reset = reset)
         }

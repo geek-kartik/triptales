@@ -53,6 +53,10 @@ fun ExploreScreen(
                 }
             },
             actions = {
+                ConnectivityStatusDot(
+                    isOnline = !state.isDemoSource,
+                    statusMessage = if (state.isDemoSource) "OSM / Local Demo discovery active — using cached/seeded data" else "Connected to discovery providers"
+                )
                 IconButton(onClick = viewModel::toggleMapView) {
                     Icon(
                         imageVector = if (state.isMapView) Icons.AutoMirrored.Filled.List else Icons.Filled.Map,
@@ -80,11 +84,6 @@ fun ExploreScreen(
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
-            )
-
-            DemoModeBanner(
-                visible = state.isDemoSource,
-                message = "OSM / Local Demo discovery active — zero API key required"
             )
 
             if (state.searchHistory.isNotEmpty() && state.query.isBlank()) {

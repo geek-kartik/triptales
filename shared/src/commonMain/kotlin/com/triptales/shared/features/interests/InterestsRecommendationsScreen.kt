@@ -183,10 +183,13 @@ fun RecommendationsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        DemoModeBanner(
-                            visible = state.isDemoFallback,
-                            message = "Rule-based recommendations computed locally from interests, distance & ratings"
-                        )
+                        if (state.isDemoFallback) {
+                            Text(
+                                "Local recommendations: rule-based from interests, distance & ratings.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     if (bundle.basedOnInterests.isNotEmpty()) {
                         item {

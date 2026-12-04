@@ -19,6 +19,10 @@ import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,29 +33,80 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import coil3.compose.AsyncImage
 import com.triptales.shared.core.common.DistanceCalculator
 import com.triptales.shared.domain.models.Post
 import com.triptales.shared.domain.models.SyncStatus
 
 @Composable
-fun DemoModeBanner(
-    visible: Boolean,
-    message: String = "Demo / Local Cache Mode — no paid API keys required",
+fun ConnectivityStatusDot(
+    isOnline: Boolean,
+    statusMessage: String,
     modifier: Modifier = Modifier
 ) {
-    if (!visible) return
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = RoundedCornerShape(10.dp)
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
+    var showOverlay by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { showOverlay = !showOverlay }) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (isOnline) Modifier.background(Color(0xFF22C55E))
+                        else Modifier.background(Color.Transparent)
+                    )
+                    .then(
+                        if (!isOnline) Modifier.background(Color.Transparent)
+                        else Modifier
+                    )
+            ) {
+                if (!isOnline) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(CircleShape)
+                            .background(Color.Transparent)
+                    )
+                    androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
+                        drawCircle(
+                            color = Color(0xFF9CA3AF),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
+            }
+        }
+        if (showOverlay) {
+            Popup(
+                alignment = Alignment.TopEnd,
+                onDismissRequest = { showOverlay = false },
+                properties = PopupProperties(focusable = true)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 6.dp,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.padding(top = 4.dp, end = 4.dp).widthIn(max = 260.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (isOnline) "Online" else "Offline / Demo Mode",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isOnline) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = statusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
