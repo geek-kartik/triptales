@@ -85,9 +85,14 @@ fun ReportScreen(
     targetId: String,
     targetAuthorId: String?,
     onBack: () -> Unit,
+    onReportSubmitted: (ReportRecord) -> Unit = {},
     viewModel: ReportViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(state.submittedRecord) {
+        state.submittedRecord?.let(onReportSubmitted)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -99,89 +104,81 @@ fun ReportScreen(
             }
         )
 
-        if (state.submittedRecord != null) {
-            val rec = state.submittedRecord!!
-            Column(
-                modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("Report Submitted", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Reference ID: ${rec.id}")
-                Text("Status: ${rec.status.name}")
-                Text("Thank you for helping keep TripTales safe. Our moderation workflow has logged this report.")
-                Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Done") }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Why are you reporting this content?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                "Why are you reporting this content?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
 
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 ReportReason.entries.forEach { reason ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { viewModel.selectReason(reason) }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = state.selectedReason == reason,
                             onClick = { viewModel.selectReason(reason) }
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(reason.label)
+                        Spacer(Modifier.width(6.dp))
+                        Text(reason.label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
+            }
 
-                OutlinedTextField(
-                    value = state.description,
-                    onValueChange = viewModel::updateDescription,
-                    label = { Text("Additional details (optional)") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            OutlinedTextField(
+                value = state.description,
+                onValueChange = viewModel::updateDescription,
+                label = { Text("Additional details (optional)") },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                if (targetType.equals("POST", ignoreCase = true)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Hide this post from my feed")
-                        Switch(checked = state.hidePost, onCheckedChange = viewModel::setHidePost)
-                    }
-                }
-
-                if (!targetAuthorId.isNullOrBlank()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Block author (safety scaffold)")
-                        Switch(checked = state.blockUser, onCheckedChange = viewModel::setBlockUser)
-                    }
-                }
-
-                state.validationError?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                }
-                state.errorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                }
-
-                Button(
-                    onClick = { viewModel.submit(targetType, targetId, targetAuthorId) },
-                    enabled = !state.isSubmitting,
-                    modifier = Modifier.fillMaxWidth()
+            if (targetType.equals("POST", ignoreCase = true)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(if (state.isSubmitting) "Submitting..." else "Submit Report")
+                    Text("Hide this post from my feed", style = MaterialTheme.typography.bodyLarge)
+                    Switch(checked = state.hidePost, onCheckedChange = viewModel::setHidePost)
                 }
+            }
+
+            if (!targetAuthorId.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Block author (safety scaffold)", style = MaterialTheme.typography.bodyLarge)
+                    Switch(checked = state.blockUser, onCheckedChange = viewModel::setBlockUser)
+                }
+            }
+
+            state.validationError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+            state.errorMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Button(
+                onClick = { viewModel.submit(targetType, targetId, targetAuthorId) },
+                enabled = !state.isSubmitting,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (state.isSubmitting) "Submitting..." else "Submit Report")
             }
         }
     }

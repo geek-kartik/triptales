@@ -32,7 +32,9 @@ class ReviewRepositoryImpl(
 
     override suspend fun addReview(postId: String, placeId: String?, rating: Int, comment: String): Result<Review> {
         return runCatching {
-            api.createReview(postId, CreateReviewBody(rating, comment.trim(), placeId)).toDomain()
+            val created = api.createReview(postId, CreateReviewBody(rating, comment.trim(), placeId)).toDomain()
+            cache.saveReview(created)
+            created
         }.recoverCatching { err ->
             if (err is ApiException && err.code == "DUPLICATE_REVIEW") throw err
             val user = authRepository.currentUser.value ?: LocalSeedData.demoUser
@@ -60,7 +62,9 @@ class ReviewRepositoryImpl(
 
     override suspend fun editReview(postId: String, reviewId: String, rating: Int, comment: String): Result<Review> {
         return runCatching {
-            api.updateReview(postId, reviewId, UpdateReviewBody(rating, comment.trim())).toDomain()
+            val updated = api.updateReview(postId, reviewId, UpdateReviewBody(rating, comment.trim())).toDomain()
+            cache.saveReview(updated)
+            updated
         }.recoverCatching {
             val current = cache.getReviews(postId).firstOrNull { it.id == reviewId } ?: throw it
             val updated = current.copy(rating = rating, comment = comment.trim(), updatedAtEpochMs = currentEpochMillis())

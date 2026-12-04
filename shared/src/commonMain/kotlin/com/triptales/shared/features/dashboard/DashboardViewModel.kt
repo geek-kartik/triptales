@@ -142,22 +142,57 @@ class DashboardViewModel(
     }
 
     fun toggleLike(postId: String) {
+        val current = _uiState.value.posts.firstOrNull { it.id == postId } ?: return
+        val nextLiked = !current.isLiked
+        _uiState.update { st ->
+            st.copy(posts = st.posts.map {
+                if (it.id == postId) {
+                    it.copy(
+                        isLiked = nextLiked,
+                        likesCount = (it.likesCount + if (nextLiked) 1 else -1).coerceAtLeast(0)
+                    )
+                } else it
+            })
+        }
         viewModelScope.launch {
-            feedRepository.toggleLike(postId).onSuccess { updated ->
-                _uiState.update { st ->
-                    st.copy(posts = st.posts.map { if (it.id == postId) updated else it })
+            feedRepository.toggleLike(postId)
+                .onSuccess { updated ->
+                    _uiState.update { st ->
+                        st.copy(posts = st.posts.map { if (it.id == postId) updated else it })
+                    }
                 }
-            }
+                .onFailure { err ->
+                    _uiState.update { st ->
+                        st.copy(
+                            posts = st.posts.map { if (it.id == postId) current else it },
+                            errorMessage = err.message ?: "Failed to update like"
+                        )
+                    }
+                }
         }
     }
 
     fun toggleBookmark(postId: String) {
+        val current = _uiState.value.posts.firstOrNull { it.id == postId } ?: return
+        val nextSaved = !current.isBookmarked
+        _uiState.update { st ->
+            st.copy(posts = st.posts.map { if (it.id == postId) it.copy(isBookmarked = nextSaved) else it })
+        }
         viewModelScope.launch {
-            feedRepository.toggleBookmark(postId).onSuccess { bookmarked ->
-                _uiState.update { st ->
-                    st.copy(posts = st.posts.map { if (it.id == postId) it.copy(isBookmarked = bookmarked) else it })
+            feedRepository.toggleBookmark(postId)
+                .onSuccess { bookmarked ->
+                    _uiState.update { st ->
+                        st.copy(posts = st.posts.map { if (it.id == postId) it.copy(isBookmarked = bookmarked) else it })
+                    }
                 }
-            }
+                .onFailure { err ->
+                    _uiState.update { st ->
+                        st.copy(
+                            posts = st.posts.map { if (it.id == postId) current else it },
+                            errorMessage = err.message ?: "Failed to update save"
+                        )
+                    }
+                }
         }
     }
 }

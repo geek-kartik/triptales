@@ -69,13 +69,18 @@ class FeedRepositoryImpl(
     }
 
     override suspend fun getPostDetails(postId: String, lat: Double, lng: Double): DataEnvelope<Post> {
+        cache.getPost(postId)?.let { cached ->
+            val enriched = cached.copy(
+                distanceKm = DistanceCalculator.haversineKm(lat, lng, cached.latitude, cached.longitude)
+            )
+            return DataEnvelope(enriched, isDemoFallback = false, syncStatus = SyncStatus.SYNCED)
+        }
         return runCatching {
             val post = api.getPost(postId, lat, lng).toDomain()
             cache.savePost(post)
             DataEnvelope(post, isDemoFallback = false, syncStatus = SyncStatus.SYNCED)
         }.getOrElse {
-            val local = cache.getPost(postId)
-                ?: LocalSeedData.posts.firstOrNull { it.id == postId }
+            val local = LocalSeedData.posts.firstOrNull { it.id == postId }
                 ?: error("Post not found")
             val enriched = local.copy(distanceKm = DistanceCalculator.haversineKm(lat, lng, local.latitude, local.longitude))
             DataEnvelope(enriched, isDemoFallback = true, syncStatus = SyncStatus.LOCAL_ONLY_DEMO)

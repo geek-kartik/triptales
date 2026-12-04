@@ -121,7 +121,7 @@ fun TripTalesApp(initialDeepLinkUri: String? = null) {
                 }
             }
         ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Box(modifier = Modifier.fillMaxSize().padding(bottom = innerPadding.calculateBottomPadding())) {
                 NavHost(
                     navController = navController,
                     startDestination = AppRoute.Home
@@ -169,13 +169,22 @@ fun TripTalesApp(initialDeepLinkUri: String? = null) {
                     }
                     composable<AppRoute.PostDetails> { entry ->
                         val args = entry.toRoute<AppRoute.PostDetails>()
+                        val saved = entry.savedStateHandle
+                        val reportId = saved.get<String>("report_success_id")
+                        val reportStatus = saved.get<String>("report_success_status")
                         PostDetailsScreen(
                             postId = args.postId,
                             onBack = { navController.popBackStack() },
                             onEditPost = { id -> navController.navigate(AppRoute.CreatePost(id)) },
                             onOpenPlace = { placeId -> navController.navigate(AppRoute.PlaceDetails(placeId)) },
                             onOpenReviews = { postId, placeId -> navController.navigate(AppRoute.Reviews(postId, placeId)) },
-                            onOpenReport = { postId, authorId -> navController.navigate(AppRoute.Report("POST", postId, authorId)) }
+                            onOpenReport = { postId, authorId -> navController.navigate(AppRoute.Report("POST", postId, authorId)) },
+                            reportSuccessId = reportId,
+                            reportSuccessStatus = reportStatus,
+                            onConsumeReportSuccess = {
+                                saved.remove<String>("report_success_id")
+                                saved.remove<String>("report_success_status")
+                            }
                         )
                     }
                     composable<AppRoute.PlaceDetails> { entry ->
@@ -226,7 +235,12 @@ fun TripTalesApp(initialDeepLinkUri: String? = null) {
                             targetType = args.targetType,
                             targetId = args.targetId,
                             targetAuthorId = args.targetAuthorId,
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.popBackStack() },
+                            onReportSubmitted = { record ->
+                                navController.previousBackStackEntry?.savedStateHandle?.set("report_success_id", record.id)
+                                navController.previousBackStackEntry?.savedStateHandle?.set("report_success_status", record.status.name)
+                                navController.popBackStack()
+                            }
                         )
                     }
                 }

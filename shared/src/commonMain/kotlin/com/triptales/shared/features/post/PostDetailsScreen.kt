@@ -1,6 +1,8 @@
 package com.triptales.shared.features.post
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +34,7 @@ import com.triptales.shared.core.maps.toMapMarker
 import com.triptales.shared.domain.models.GeoPoint
 import org.koin.compose.viewmodel.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PostDetailsScreen(
     postId: String,
@@ -41,14 +43,24 @@ fun PostDetailsScreen(
     onOpenPlace: (String) -> Unit,
     onOpenReviews: (String, String?) -> Unit,
     onOpenReport: (String, String?) -> Unit,
+    reportSuccessId: String? = null,
+    reportSuccessStatus: String? = null,
+    onConsumeReportSuccess: () -> Unit = {},
     viewModel: PostDetailsViewModel = koinViewModel()
 ) {
     LaunchedEffect(postId) { viewModel.load(postId) }
     val state by viewModel.uiState.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
+    var reportSuccess by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     LaunchedEffect(state.deleted) {
         if (state.deleted) onBack()
+    }
+    LaunchedEffect(reportSuccessId, reportSuccessStatus) {
+        if (reportSuccessId != null && reportSuccessStatus != null) {
+            reportSuccess = reportSuccessId to reportSuccessStatus
+            onConsumeReportSuccess()
+        }
     }
 
     if (confirmDelete) {
@@ -66,6 +78,25 @@ fun PostDetailsScreen(
                 TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
             }
         )
+    }
+
+    reportSuccess?.let { (id, status) ->
+        ModalBottomSheet(onDismissRequest = { reportSuccess = null }) {
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Report Submitted", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Reference ID: $id", style = MaterialTheme.typography.bodyLarge)
+                Text("Status: $status", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Thank you for helping keep TripTales safe. Our moderation workflow has logged this report.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Button(onClick = { reportSuccess = null }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -144,47 +175,48 @@ fun PostDetailsScreen(
                     Text(post.story, style = MaterialTheme.typography.bodyLarge)
 
                     if (post.tags.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            post.tags.take(4).forEach { tag ->
-                                SuggestionChip(onClick = {}, label = { Text("#$tag") })
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            post.tags.take(5).forEach { tag ->
+                                SuggestionChip(
+                                    onClick = {},
+                                    modifier = Modifier.height(30.dp),
+                                    label = {
+                                        Text(
+                                            "#$tag",
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                )
                             }
                         }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedButton(
-                            onClick = viewModel::toggleLike,
-                            modifier = Modifier.weight(1f)
-                        ) {
+                        FilledTonalIconButton(onClick = viewModel::toggleLike) {
                             Icon(
                                 if (post.isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = null,
+                                contentDescription = if (post.isLiked) "Unlike" else "Like",
                                 tint = if (post.isLiked) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(Modifier.width(6.dp))
-                            Text("${post.likesCount}")
                         }
-                        OutlinedButton(
-                            onClick = viewModel::toggleBookmark,
-                            modifier = Modifier.weight(1f)
-                        ) {
+                        FilledTonalIconButton(onClick = viewModel::toggleBookmark) {
                             Icon(
                                 if (post.isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = null
+                                contentDescription = if (post.isBookmarked) "Remove saved" else "Save"
                             )
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (post.isBookmarked) "Saved" else "Save")
                         }
-                        Button(
-                            onClick = { onOpenReviews(post.id, post.placeId) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.RateReview, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Reviews")
+                        FilledTonalIconButton(onClick = { onOpenReviews(post.id, post.placeId) }) {
+                            Icon(Icons.Outlined.RateReview, contentDescription = "Reviews")
                         }
                     }
 

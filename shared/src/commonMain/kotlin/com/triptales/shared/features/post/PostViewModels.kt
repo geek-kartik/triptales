@@ -269,7 +269,13 @@ class PostDetailsViewModel(
     val uiState: StateFlow<PostDetailsUiState> = _uiState.asStateFlow()
 
     fun load(postId: String) {
-        _uiState.update { it.copy(isLoading = true, errorMessage = null, deleted = false) }
+        _uiState.update {
+            it.copy(
+                isLoading = it.post?.id != postId,
+                errorMessage = null,
+                deleted = false
+            )
+        }
         val loc = locationService.locationState.value.point
         viewModelScope.launch {
             runCatching {
@@ -290,20 +296,48 @@ class PostDetailsViewModel(
     }
 
     fun toggleLike() {
-        val id = _uiState.value.post?.id ?: return
+        val current = _uiState.value.post ?: return
+        val nextLiked = !current.isLiked
+        val optimistic = current.copy(
+            isLiked = nextLiked,
+            likesCount = (current.likesCount + if (nextLiked) 1 else -1).coerceAtLeast(0)
+        )
+        _uiState.update { it.copy(post = optimistic) }
         viewModelScope.launch {
-            feedRepository.toggleLike(id).onSuccess { updated ->
-                _uiState.update { it.copy(post = updated) }
-            }
+            feedRepository.toggleLike(current.id)
+                .onSuccess { updated ->
+                    _uiState.update { st ->
+                        if (st.post?.id == updated.id) st.copy(post = updated) else st
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { st ->
+                        if (st.post?.id == current.id) {
+                            st.copy(post = current, errorMessage = err.message ?: "Failed to update like")
+                        } else st
+                    }
+                }
         }
     }
 
     fun toggleBookmark() {
-        val id = _uiState.value.post?.id ?: return
+        val current = _uiState.value.post ?: return
+        val nextSaved = !current.isBookmarked
+        _uiState.update { st -> st.copy(post = st.post?.copy(isBookmarked = nextSaved)) }
         viewModelScope.launch {
-            feedRepository.toggleBookmark(id).onSuccess { bookmarked ->
-                _uiState.update { st -> st.copy(post = st.post?.copy(isBookmarked = bookmarked)) }
-            }
+            feedRepository.toggleBookmark(current.id)
+                .onSuccess { bookmarked ->
+                    _uiState.update { st ->
+                        if (st.post?.id == current.id) st.copy(post = st.post.copy(isBookmarked = bookmarked)) else st
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { st ->
+                        if (st.post?.id == current.id) {
+                            st.copy(post = current, errorMessage = err.message ?: "Failed to update save")
+                        } else st
+                    }
+                }
         }
     }
 
