@@ -28,7 +28,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun DashboardScreen(
     onOpenPost: (String) -> Unit,
-    onOpenReviews: (String, String?) -> Unit,
+    onOpenComments: (String, String?) -> Unit,
     onOpenReport: (String, String?) -> Unit,
     onOpenRecommendations: () -> Unit,
     viewModel: DashboardViewModel = koinViewModel()
@@ -140,7 +140,7 @@ fun DashboardScreen(
                                     onClick = { onOpenPost(post.id) },
                                     onLikeClick = { viewModel.toggleLike(post.id) },
                                     onBookmarkClick = { viewModel.toggleBookmark(post.id) },
-                                    onReviewClick = { onOpenReviews(post.id, post.placeId) },
+                                    onCommentClick = { onOpenComments(post.id, post.placeId) },
                                     onReportClick = { onOpenReport(post.id, post.authorId) }
                                 )
                             }

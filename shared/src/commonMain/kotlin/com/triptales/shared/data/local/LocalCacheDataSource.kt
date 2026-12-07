@@ -9,7 +9,7 @@ import com.triptales.shared.db.Cached_places
 import com.triptales.shared.db.Cached_posts
 import com.triptales.shared.db.Cached_preferences
 import com.triptales.shared.db.Cached_profile
-import com.triptales.shared.db.Cached_reviews
+import com.triptales.shared.db.Cached_comments
 import com.triptales.shared.db.TripTalesDatabase
 import com.triptales.shared.db.Local_reports
 import com.triptales.shared.db.Pending_sync_actions
@@ -28,7 +28,7 @@ class LocalCacheDataSource(private val db: TripTalesDatabase) {
         if (existingPosts.isEmpty()) {
             LocalSeedData.places.forEach { savePlace(it) }
             LocalSeedData.posts.forEach { savePost(it) }
-            LocalSeedData.reviews.forEach { saveReview(it) }
+            LocalSeedData.comments.forEach { saveComment(it) }
             LocalSeedData.posts.filter { it.isBookmarked }.forEach {
                 queries.upsertBookmark(it.id, "SYNCED", currentEpochMillis())
             }
@@ -293,30 +293,29 @@ class LocalCacheDataSource(private val db: TripTalesDatabase) {
     fun getPendingSyncActions(): List<Pending_sync_actions> = queries.selectPendingSyncActions().executeAsList()
     fun deletePendingSyncAction(id: String) = queries.deletePendingSyncAction(id)
 
-    fun getReviews(postId: String): List<Review> = queries.selectReviewsForPost(postId).executeAsList().map(::mapReview)
+    fun getComments(postId: String): List<Comment> = queries.selectCommentsForPost(postId).executeAsList().map(::mapComment)
 
-    fun saveReviews(reviews: List<Review>) {
-        db.transaction { reviews.forEach { saveReview(it) } }
+    fun saveComments(comments: List<Comment>) {
+        db.transaction { comments.forEach { saveComment(it) } }
     }
 
-    fun saveReview(review: Review, syncStatus: String = "SYNCED") {
-        queries.upsertReview(
-            id = review.id,
-            post_id = review.postId,
-            place_id = review.placeId,
-            author_id = review.authorId,
-            author_name = review.authorName,
-            author_username = review.authorUsername,
-            author_avatar_url = review.authorAvatarUrl,
-            rating = review.rating.toLong(),
-            comment = review.comment,
-            created_at_epoch_ms = review.createdAtEpochMs,
-            updated_at_epoch_ms = review.updatedAtEpochMs,
+    fun saveComment(comment: Comment, syncStatus: String = "SYNCED") {
+        queries.upsertComment(
+            id = comment.id,
+            post_id = comment.postId,
+            place_id = comment.placeId,
+            author_id = comment.authorId,
+            author_name = comment.authorName,
+            author_username = comment.authorUsername,
+            author_avatar_url = comment.authorAvatarUrl,
+            body = comment.body,
+            created_at_epoch_ms = comment.createdAtEpochMs,
+            updated_at_epoch_ms = comment.updatedAtEpochMs,
             sync_status = syncStatus
         )
     }
 
-    fun deleteReview(reviewId: String) = queries.deleteReviewById(reviewId)
+    fun deleteComment(commentId: String) = queries.deleteCommentById(commentId)
 
     fun getReports(): List<ReportRecord> = queries.selectAllReports().executeAsList().map(::mapReport)
 
@@ -334,7 +333,7 @@ class LocalCacheDataSource(private val db: TripTalesDatabase) {
         )
     }
 
-    private fun mapReview(row: Cached_reviews): Review = Review(
+    private fun mapComment(row: Cached_comments): Comment = Comment(
         id = row.id,
         postId = row.post_id,
         placeId = row.place_id,
@@ -342,8 +341,7 @@ class LocalCacheDataSource(private val db: TripTalesDatabase) {
         authorName = row.author_name,
         authorUsername = row.author_username,
         authorAvatarUrl = row.author_avatar_url,
-        rating = row.rating.toInt(),
-        comment = row.comment,
+        body = row.body,
         createdAtEpochMs = row.created_at_epoch_ms,
         updatedAtEpochMs = row.updated_at_epoch_ms
     )

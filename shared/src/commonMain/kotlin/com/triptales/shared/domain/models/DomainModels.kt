@@ -128,7 +128,7 @@ data class PostDraft(
 )
 
 @Serializable
-data class Review(
+data class Comment(
     val id: String,
     val postId: String,
     val placeId: String? = null,
@@ -136,8 +136,7 @@ data class Review(
     val authorName: String,
     val authorUsername: String,
     val authorAvatarUrl: String = "",
-    val rating: Int,
-    val comment: String,
+    val body: String,
     val createdAtEpochMs: Long = 0L,
     val updatedAtEpochMs: Long = 0L
 )

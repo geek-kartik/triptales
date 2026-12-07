@@ -167,7 +167,7 @@ data class UpdatePostRequest(
 )
 
 @Serializable
-data class ReviewDto(
+data class CommentDto(
     val id: String,
     val postId: String,
     val placeId: String? = null,
@@ -175,23 +175,20 @@ data class ReviewDto(
     val authorName: String,
     val authorUsername: String,
     val authorAvatarUrl: String = "",
-    val rating: Int,
-    val comment: String,
+    val body: String,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long
 )
 
 @Serializable
-data class CreateReviewRequest(
-    val rating: Int,
-    val comment: String,
+data class CreateCommentRequest(
+    val body: String,
     val placeId: String? = null
 )
 
 @Serializable
-data class UpdateReviewRequest(
-    val rating: Int,
-    val comment: String
+data class UpdateCommentRequest(
+    val body: String
 )
 
 @Serializable

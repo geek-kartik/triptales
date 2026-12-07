@@ -13,7 +13,7 @@ sealed interface AppRoute {
     // Nested routes
     @Serializable data class PostDetails(val postId: String) : AppRoute
     @Serializable data class PlaceDetails(val placeId: String) : AppRoute
-    @Serializable data class Reviews(val postId: String, val placeId: String? = null) : AppRoute
+    @Serializable data class Comments(val postId: String, val placeId: String? = null) : AppRoute
     @Serializable data object Recommendations : AppRoute
     @Serializable data object Interests : AppRoute
     @Serializable data object Settings : AppRoute

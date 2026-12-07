@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -16,7 +17,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,7 +41,7 @@ fun PostDetailsScreen(
     onBack: () -> Unit,
     onEditPost: (String) -> Unit,
     onOpenPlace: (String) -> Unit,
-    onOpenReviews: (String, String?) -> Unit,
+    onOpenComments: (String, String?) -> Unit,
     onOpenReport: (String, String?) -> Unit,
     reportSuccessId: String? = null,
     reportSuccessStatus: String? = null,
@@ -215,8 +215,8 @@ fun PostDetailsScreen(
                                 contentDescription = if (post.isBookmarked) "Remove saved" else "Save"
                             )
                         }
-                        FilledTonalIconButton(onClick = { onOpenReviews(post.id, post.placeId) }) {
-                            Icon(Icons.Outlined.RateReview, contentDescription = "Reviews")
+                        FilledTonalIconButton(onClick = { onOpenComments(post.id, post.placeId) }) {
+                            Icon(Icons.AutoMirrored.Outlined.Comment, contentDescription = "Comments")
                         }
                     }
 

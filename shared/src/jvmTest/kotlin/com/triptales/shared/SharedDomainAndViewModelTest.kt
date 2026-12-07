@@ -53,7 +53,7 @@ class SharedDomainAndViewModelTest {
     }
 
     @Test
-    fun validatorsCheckPostReviewProfileAndReport() {
+    fun validatorsCheckPostCommentProfileAndReport() {
         assertFalse(Validators.validatePost("ab", "short", "", "", 95.0, 0.0, 6).isValid)
         assertTrue(
             Validators.validatePost(
@@ -66,8 +66,8 @@ class SharedDomainAndViewModelTest {
                 5
             ).isValid
         )
-        assertFalse(Validators.validateReview(0, "ok").isValid)
-        assertTrue(Validators.validateReview(5, "Amazing trail!").isValid)
+        assertFalse(Validators.validateComment("ok").isValid)
+        assertTrue(Validators.validateComment("Amazing trail!").isValid)
         assertFalse(Validators.validateProfile("A", "").isValid)
         assertTrue(Validators.validateProfile("Alex", "Explorer").isValid)
         assertFalse(Validators.validateReport(null, "").isValid)
@@ -129,7 +129,7 @@ class SharedDomainAndViewModelTest {
         val bookmarkRepo = BookmarkRepositoryImpl(api, cache)
         val profileRepo = ProfileRepositoryImpl(api, cache, authRepo)
         val reportRepo = ReportRepositoryImpl(api, cache, authRepo)
-        val reviewRepo = ReviewRepositoryImpl(api, cache, authRepo)
+        val commentRepo = CommentRepositoryImpl(api, cache, authRepo)
         val locationService = JvmLocationService()
         val geocoding = ConfigurableGeocodingProvider(api, cache, unreachableConfig)
 
@@ -152,11 +152,11 @@ class SharedDomainAndViewModelTest {
         waitUntil { createVm.uiState.value.savedPostId != null }
         assertNotNull(createVm.uiState.value.savedPostId)
 
-        // Reviews and reports survive process restart because they are cached locally
-        assertTrue(cache.getReviews("post-1").isNotEmpty())
-        val addedReview = reviewRepo.addReview("post-3", null, 4, "Quiet even on weekends")
-        assertTrue(addedReview.isSuccess)
-        assertTrue(cache.getReviews("post-3").any { it.comment == "Quiet even on weekends" })
+        // Comments and reports survive process restart because they are cached locally
+        assertTrue(cache.getComments("post-1").isNotEmpty())
+        val addedComment = commentRepo.addComment("post-3", null, "Quiet even on weekends")
+        assertTrue(addedComment.isSuccess)
+        assertTrue(cache.getComments("post-3").any { it.body == "Quiet even on weekends" })
 
         // Offline edits are queued instead of being silently dropped
         val target = cache.getCachedPosts().first { it.id.startsWith("post-") }

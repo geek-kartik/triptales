@@ -98,18 +98,17 @@ class PostgresTripTalesStore(private val dataSource: DataSource) : TripTalesStor
                 }
             }
 
-            ServerSeedData.reviews.forEach { rev ->
+            ServerSeedData.comments.forEach { comment ->
                 conn.prepareStatement(
-                    "INSERT INTO reviews(id, post_id, place_id, author_id, rating, comment, created_at_epoch_ms, updated_at_epoch_ms) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING"
+                    "INSERT INTO comments(id, post_id, place_id, author_id, body, created_at_epoch_ms, updated_at_epoch_ms) VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING"
                 ).use { ps ->
-                    ps.setString(1, rev.id)
-                    ps.setString(2, rev.postId)
-                    ps.setString(3, rev.placeId)
-                    ps.setString(4, rev.authorId)
-                    ps.setInt(5, rev.rating)
-                    ps.setString(6, rev.comment)
-                    ps.setLong(7, rev.createdAtEpochMs)
-                    ps.setLong(8, rev.updatedAtEpochMs)
+                    ps.setString(1, comment.id)
+                    ps.setString(2, comment.postId)
+                    ps.setString(3, comment.placeId)
+                    ps.setString(4, comment.authorId)
+                    ps.setString(5, comment.body)
+                    ps.setLong(6, comment.createdAtEpochMs)
+                    ps.setLong(7, comment.updatedAtEpochMs)
                     ps.executeUpdate()
                 }
             }
@@ -131,7 +130,7 @@ class PostgresTripTalesStore(private val dataSource: DataSource) : TripTalesStor
                 """
                 SELECT u.*,
                   (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id) AS posts_count,
-                  (SELECT COUNT(*) FROM reviews r WHERE r.author_id = u.id) AS reviews_count,
+                  (SELECT COUNT(*) FROM comments r WHERE r.author_id = u.id) AS reviews_count,
                   (SELECT COUNT(*) FROM bookmarks b WHERE b.user_id = u.id) AS bookmarks_count
                 FROM users u WHERE u.id = ?
                 """.trimIndent()
@@ -629,20 +628,20 @@ class PostgresTripTalesStore(private val dataSource: DataSource) : TripTalesStor
         return SearchResultsDto(query, places, posts, cats, "DEMO")
     }
 
-    override fun getReviewsForPost(postId: String): List<ReviewDto> {
+    override fun getCommentsForPost(postId: String): List<CommentDto> {
         dataSource.connection.use { conn ->
             conn.prepareStatement(
                 """
                 SELECT r.*, u.name AS author_name, u.username AS author_username, u.avatar_url AS author_avatar_url
-                FROM reviews r JOIN users u ON u.id = r.author_id
+                FROM comments r JOIN users u ON u.id = r.author_id
                 WHERE r.post_id = ? ORDER BY r.created_at_epoch_ms DESC
                 """.trimIndent()
             ).use { ps ->
                 ps.setString(1, postId)
-                val out = mutableListOf<ReviewDto>()
+                val out = mutableListOf<CommentDto>()
                 ps.executeQuery().use { rs ->
                     while (rs.next()) {
-                        out += ReviewDto(
+                        out += CommentDto(
                             id = rs.getString("id"),
                             postId = rs.getString("post_id"),
                             placeId = rs.getString("place_id"),
@@ -650,8 +649,7 @@ class PostgresTripTalesStore(private val dataSource: DataSource) : TripTalesStor
                             authorName = rs.getString("author_name"),
                             authorUsername = rs.getString("author_username"),
                             authorAvatarUrl = rs.getString("author_avatar_url"),
-                            rating = rs.getInt("rating"),
-                            comment = rs.getString("comment"),
+                            body = rs.getString("body"),
                             createdAtEpochMs = rs.getLong("created_at_epoch_ms"),
                             updatedAtEpochMs = rs.getLong("updated_at_epoch_ms")
                         )
@@ -662,79 +660,68 @@ class PostgresTripTalesStore(private val dataSource: DataSource) : TripTalesStor
         }
     }
 
-    private fun refreshPostRatingStats(postId: String) {
+    private fun refreshPostCommentStats(postId: String) {
         dataSource.connection.use { conn ->
             conn.prepareStatement(
-                """
-                UPDATE posts SET
-                  review_count = (SELECT COUNT(*) FROM reviews WHERE post_id = ?),
-                  average_rating = COALESCE((SELECT ROUND(AVG(rating)::numeric, 1)::double precision FROM reviews WHERE post_id = ?), rating::double precision)
-                WHERE id = ?
-                """.trimIndent()
+                "UPDATE posts SET review_count = (SELECT COUNT(*) FROM comments WHERE post_id = ?) WHERE id = ?"
             ).use { ps ->
-                ps.setString(1, postId); ps.setString(2, postId); ps.setString(3, postId)
+                ps.setString(1, postId); ps.setString(2, postId)
                 ps.executeUpdate()
             }
         }
     }
 
-    override fun createReview(userId: String, postId: String, request: CreateReviewRequest): ReviewDto {
-        if (request.rating !in 1..5) throw DomainException("VALIDATION_ERROR", "Rating must be 1 to 5.", 400)
-        if (request.comment.trim().length < 3) throw DomainException("VALIDATION_ERROR", "Review comment too short.", 400)
-        val id = "rev-${UUID.randomUUID().toString().take(8)}"
+    override fun createComment(userId: String, postId: String, request: CreateCommentRequest): CommentDto {
+        if (request.body.trim().length < 3) throw DomainException("VALIDATION_ERROR", "Comment too short.", 400)
+        val id = "comment-${UUID.randomUUID().toString().take(8)}"
         val now = System.currentTimeMillis()
         dataSource.connection.use { conn ->
-            conn.prepareStatement("SELECT 1 FROM reviews WHERE post_id = ? AND author_id = ?").use { ps ->
-                ps.setString(1, postId); ps.setString(2, userId)
-                ps.executeQuery().use { if (it.next()) throw DomainException("DUPLICATE_REVIEW", "You already reviewed this post.", 409) }
-            }
             conn.prepareStatement(
-                "INSERT INTO reviews(id, post_id, place_id, author_id, rating, comment, created_at_epoch_ms, updated_at_epoch_ms) VALUES (?,?,?,?,?,?,?,?)"
+                "INSERT INTO comments(id, post_id, place_id, author_id, body, created_at_epoch_ms, updated_at_epoch_ms) VALUES (?,?,?,?,?,?,?)"
             ).use { ps ->
                 ps.setString(1, id); ps.setString(2, postId); ps.setString(3, request.placeId)
-                ps.setString(4, userId); ps.setInt(5, request.rating); ps.setString(6, request.comment.trim())
-                ps.setLong(7, now); ps.setLong(8, now)
+                ps.setString(4, userId); ps.setString(5, request.body.trim())
+                ps.setLong(6, now); ps.setLong(7, now)
                 ps.executeUpdate()
             }
         }
-        refreshPostRatingStats(postId)
-        return getReviewsForPost(postId).first { it.id == id }
+        refreshPostCommentStats(postId)
+        return getCommentsForPost(postId).first { it.id == id }
     }
 
-    override fun updateReview(userId: String, postId: String, reviewId: String, request: UpdateReviewRequest): ReviewDto {
-        if (request.rating !in 1..5) throw DomainException("VALIDATION_ERROR", "Rating must be 1 to 5.", 400)
+    override fun updateComment(userId: String, postId: String, commentId: String, request: UpdateCommentRequest): CommentDto {
+        if (request.body.trim().length < 3) throw DomainException("VALIDATION_ERROR", "Comment too short.", 400)
         dataSource.connection.use { conn ->
-            conn.prepareStatement("SELECT author_id FROM reviews WHERE id = ? AND post_id = ?").use { ps ->
-                ps.setString(1, reviewId); ps.setString(2, postId)
+            conn.prepareStatement("SELECT author_id FROM comments WHERE id = ? AND post_id = ?").use { ps ->
+                ps.setString(1, commentId); ps.setString(2, postId)
                 ps.executeQuery().use { rs ->
-                    if (!rs.next()) throw DomainException("NOT_FOUND", "Review not found", 404)
-                    if (rs.getString(1) != userId) throw DomainException("FORBIDDEN", "Only review author can edit.", 403)
+                    if (!rs.next()) throw DomainException("NOT_FOUND", "Comment not found", 404)
+                    if (rs.getString(1) != userId) throw DomainException("FORBIDDEN", "Only comment author can edit.", 403)
                 }
             }
-            conn.prepareStatement("UPDATE reviews SET rating = ?, comment = ?, updated_at_epoch_ms = ? WHERE id = ?").use { ps ->
-                ps.setInt(1, request.rating); ps.setString(2, request.comment.trim())
-                ps.setLong(3, System.currentTimeMillis()); ps.setString(4, reviewId)
+            conn.prepareStatement("UPDATE comments SET body = ?, updated_at_epoch_ms = ? WHERE id = ?").use { ps ->
+                ps.setString(1, request.body.trim())
+                ps.setLong(2, System.currentTimeMillis()); ps.setString(3, commentId)
                 ps.executeUpdate()
             }
         }
-        refreshPostRatingStats(postId)
-        return getReviewsForPost(postId).first { it.id == reviewId }
+        return getCommentsForPost(postId).first { it.id == commentId }
     }
 
-    override fun deleteReview(userId: String, postId: String, reviewId: String) {
+    override fun deleteComment(userId: String, postId: String, commentId: String) {
         dataSource.connection.use { conn ->
-            conn.prepareStatement("SELECT author_id FROM reviews WHERE id = ? AND post_id = ?").use { ps ->
-                ps.setString(1, reviewId); ps.setString(2, postId)
+            conn.prepareStatement("SELECT author_id FROM comments WHERE id = ? AND post_id = ?").use { ps ->
+                ps.setString(1, commentId); ps.setString(2, postId)
                 ps.executeQuery().use { rs ->
-                    if (!rs.next()) throw DomainException("NOT_FOUND", "Review not found", 404)
-                    if (rs.getString(1) != userId) throw DomainException("FORBIDDEN", "Only review author can delete.", 403)
+                    if (!rs.next()) throw DomainException("NOT_FOUND", "Comment not found", 404)
+                    if (rs.getString(1) != userId) throw DomainException("FORBIDDEN", "Only comment author can delete.", 403)
                 }
             }
-            conn.prepareStatement("DELETE FROM reviews WHERE id = ?").use { ps ->
-                ps.setString(1, reviewId); ps.executeUpdate()
+            conn.prepareStatement("DELETE FROM comments WHERE id = ?").use { ps ->
+                ps.setString(1, commentId); ps.executeUpdate()
             }
         }
-        refreshPostRatingStats(postId)
+        refreshPostCommentStats(postId)
     }
 
     override fun getRecommendations(userId: String?, lat: Double, lng: Double, radiusKm: Double): RecommendationResponseDto {

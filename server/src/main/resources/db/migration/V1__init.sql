@@ -87,16 +87,14 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     PRIMARY KEY (user_id, post_id)
 );
 
-CREATE TABLE IF NOT EXISTS reviews (
+CREATE TABLE IF NOT EXISTS comments (
     id TEXT PRIMARY KEY,
     post_id TEXT REFERENCES posts(id) ON DELETE CASCADE,
     place_id TEXT REFERENCES places(id) ON DELETE CASCADE,
     author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    comment TEXT NOT NULL,
+    body TEXT NOT NULL,
     created_at_epoch_ms BIGINT NOT NULL,
-    updated_at_epoch_ms BIGINT NOT NULL,
-    UNIQUE (post_id, author_id)
+    updated_at_epoch_ms BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS reports (

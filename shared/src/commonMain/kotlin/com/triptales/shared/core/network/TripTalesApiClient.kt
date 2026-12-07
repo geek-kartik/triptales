@@ -215,25 +215,25 @@ class TripTalesApiClient(
         }.body()
     )
 
-    suspend fun getReviews(postId: String): List<ReviewDto> =
-        unwrap(httpClient.get("/api/v1/posts/$postId/reviews").body())
+    suspend fun getComments(postId: String): List<CommentDto> =
+        unwrap(httpClient.get("/api/v1/posts/$postId/comments").body())
 
-    suspend fun createReview(postId: String, body: CreateReviewBody): ReviewDto = unwrap(
-        httpClient.post("/api/v1/posts/$postId/reviews") {
+    suspend fun createComment(postId: String, body: CreateCommentBody): CommentDto = unwrap(
+        httpClient.post("/api/v1/posts/$postId/comments") {
             contentType(ContentType.Application.Json)
             setBody(body)
         }.body()
     )
 
-    suspend fun updateReview(postId: String, reviewId: String, body: UpdateReviewBody): ReviewDto = unwrap(
-        httpClient.put("/api/v1/posts/$postId/reviews/$reviewId") {
+    suspend fun updateComment(postId: String, commentId: String, body: UpdateCommentBody): CommentDto = unwrap(
+        httpClient.put("/api/v1/posts/$postId/comments/$commentId") {
             contentType(ContentType.Application.Json)
             setBody(body)
         }.body()
     )
 
-    suspend fun deleteReview(postId: String, reviewId: String): ActionMessageDto =
-        unwrap(httpClient.delete("/api/v1/posts/$postId/reviews/$reviewId").body())
+    suspend fun deleteComment(postId: String, commentId: String): ActionMessageDto =
+        unwrap(httpClient.delete("/api/v1/posts/$postId/comments/$commentId").body())
 
     suspend fun getRecommendations(lat: Double, lng: Double, radiusKm: Double): RecommendationResponseDto = unwrap(
         httpClient.get("/api/v1/recommendations") {

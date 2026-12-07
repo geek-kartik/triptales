@@ -181,33 +181,33 @@ fun Route.registerTripTalesRoutes(
                 call.respond(ApiResponse(success = true, data = store.toggleBookmark(principal.userId, id)))
             }
 
-            get("/{id}/reviews") {
+            get("/{id}/comments") {
                 val id = call.parameters["id"] ?: throw DomainException("VALIDATION_ERROR", "Missing post id", 400)
-                call.respond(ApiResponse(success = true, data = store.getReviewsForPost(id)))
+                call.respond(ApiResponse(success = true, data = store.getCommentsForPost(id)))
             }
 
-            post("/{id}/reviews") {
+            post("/{id}/comments") {
                 val principal = call.requirePrincipal(tokenVerifier) ?: return@post
                 val id = call.parameters["id"] ?: throw DomainException("VALIDATION_ERROR", "Missing post id", 400)
-                val req = call.receive<CreateReviewRequest>()
-                val created = store.createReview(principal.userId, id, req)
+                val req = call.receive<CreateCommentRequest>()
+                val created = store.createComment(principal.userId, id, req)
                 call.respond(HttpStatusCode.Created, ApiResponse(success = true, data = created))
             }
 
-            put("/{id}/reviews/{reviewId}") {
+            put("/{id}/comments/{commentId}") {
                 val principal = call.requirePrincipal(tokenVerifier) ?: return@put
                 val id = call.parameters["id"] ?: throw DomainException("VALIDATION_ERROR", "Missing post id", 400)
-                val reviewId = call.parameters["reviewId"] ?: throw DomainException("VALIDATION_ERROR", "Missing review id", 400)
-                val req = call.receive<UpdateReviewRequest>()
-                call.respond(ApiResponse(success = true, data = store.updateReview(principal.userId, id, reviewId, req)))
+                val commentId = call.parameters["commentId"] ?: throw DomainException("VALIDATION_ERROR", "Missing comment id", 400)
+                val req = call.receive<UpdateCommentRequest>()
+                call.respond(ApiResponse(success = true, data = store.updateComment(principal.userId, id, commentId, req)))
             }
 
-            delete("/{id}/reviews/{reviewId}") {
+            delete("/{id}/comments/{commentId}") {
                 val principal = call.requirePrincipal(tokenVerifier) ?: return@delete
                 val id = call.parameters["id"] ?: throw DomainException("VALIDATION_ERROR", "Missing post id", 400)
-                val reviewId = call.parameters["reviewId"] ?: throw DomainException("VALIDATION_ERROR", "Missing review id", 400)
-                store.deleteReview(principal.userId, id, reviewId)
-                call.respond(ApiResponse(success = true, data = ActionMessageDto("Review deleted.")))
+                val commentId = call.parameters["commentId"] ?: throw DomainException("VALIDATION_ERROR", "Missing comment id", 400)
+                store.deleteComment(principal.userId, id, commentId)
+                call.respond(ApiResponse(success = true, data = ActionMessageDto("Comment deleted.")))
             }
         }
 

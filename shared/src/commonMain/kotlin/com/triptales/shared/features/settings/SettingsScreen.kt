@@ -255,7 +255,7 @@ fun SettingsScreen(
                 }
             )
             SwitchRow(
-                label = "Review & rating replies",
+                label = "Comment replies",
                 checked = state.settings.notifications.notifyReviews,
                 onCheckedChange = { v ->
                     viewModel.updateSettings { it.copy(notifications = it.notifications.copy(notifyReviews = v)) }

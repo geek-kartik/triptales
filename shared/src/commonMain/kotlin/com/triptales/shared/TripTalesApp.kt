@@ -36,7 +36,7 @@ import com.triptales.shared.features.post.CreateEditPostScreen
 import com.triptales.shared.features.post.PostDetailsScreen
 import com.triptales.shared.features.profile.ProfileScreen
 import com.triptales.shared.features.reporting.ReportScreen
-import com.triptales.shared.features.review.ReviewsScreen
+import com.triptales.shared.features.comment.CommentsScreen
 import com.triptales.shared.features.search.ExploreScreen
 import com.triptales.shared.features.search.PlaceDetailsScreen
 import com.triptales.shared.features.settings.EditProfileScreen
@@ -129,7 +129,7 @@ fun TripTalesApp(initialDeepLinkUri: String? = null) {
                     composable<AppRoute.Home> {
                         DashboardScreen(
                             onOpenPost = { id -> navController.navigate(AppRoute.PostDetails(id)) },
-                            onOpenReviews = { postId, placeId -> navController.navigate(AppRoute.Reviews(postId, placeId)) },
+                            onOpenComments = { postId, placeId -> navController.navigate(AppRoute.Comments(postId, placeId)) },
                             onOpenReport = { postId, authorId -> navController.navigate(AppRoute.Report("POST", postId, authorId)) },
                             onOpenRecommendations = { navController.navigate(AppRoute.Recommendations) }
                         )
@@ -177,7 +177,7 @@ fun TripTalesApp(initialDeepLinkUri: String? = null) {
                             onBack = { navController.popBackStack() },
                             onEditPost = { id -> navController.navigate(AppRoute.CreatePost(id)) },
                             onOpenPlace = { placeId -> navController.navigate(AppRoute.PlaceDetails(placeId)) },
-                            onOpenReviews = { postId, placeId -> navController.navigate(AppRoute.Reviews(postId, placeId)) },
+                            onOpenComments = { postId, placeId -> navController.navigate(AppRoute.Comments(postId, placeId)) },
                             onOpenReport = { postId, authorId -> navController.navigate(AppRoute.Report("POST", postId, authorId)) },
                             reportSuccessId = reportId,
                             reportSuccessStatus = reportStatus,
@@ -196,13 +196,13 @@ fun TripTalesApp(initialDeepLinkUri: String? = null) {
                             onCreateStoryHere = { navController.navigate(AppRoute.CreatePost()) }
                         )
                     }
-                    composable<AppRoute.Reviews> { entry ->
-                        val args = entry.toRoute<AppRoute.Reviews>()
-                        ReviewsScreen(
+                    composable<AppRoute.Comments> { entry ->
+                        val args = entry.toRoute<AppRoute.Comments>()
+                        CommentsScreen(
                             postId = args.postId,
                             placeId = args.placeId,
                             onBack = { navController.popBackStack() },
-                            onReportReview = { revId, authorId -> navController.navigate(AppRoute.Report("REVIEW", revId, authorId)) }
+                            onReportComment = { commentId, authorId -> navController.navigate(AppRoute.Report("COMMENT", commentId, authorId)) }
                         )
                     }
                     composable<AppRoute.Recommendations> {

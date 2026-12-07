@@ -116,20 +116,24 @@ class TripTalesServerTest {
         }
         assertTrue(likeRes.body<ApiResponse<LikeToggleResponse>>().data!!.isLiked)
 
-        // 7. Reviews + duplicate guard
-        val revRes = client.post("/api/v1/posts/${createdPost.id}/reviews") {
+        // 7. Comments
+        val commentRes = client.post("/api/v1/posts/${createdPost.id}/comments") {
             header(HttpHeaders.Authorization, "Bearer $token")
             contentType(ContentType.Application.Json)
-            setBody(CreateReviewRequest(rating = 5, comment = "Lovely peaceful spot!"))
+            setBody(CreateCommentRequest(body = "Lovely peaceful spot!"))
         }
-        assertEquals(HttpStatusCode.Created, revRes.status)
+        assertEquals(HttpStatusCode.Created, commentRes.status)
 
-        val dupRev = client.post("/api/v1/posts/${createdPost.id}/reviews") {
+        val secondCommentRes = client.post("/api/v1/posts/${createdPost.id}/comments") {
             header(HttpHeaders.Authorization, "Bearer $token")
             contentType(ContentType.Application.Json)
-            setBody(CreateReviewRequest(rating = 4, comment = "Second review should fail."))
+            setBody(CreateCommentRequest(body = "Second comment is allowed."))
         }
-        assertEquals(HttpStatusCode.Conflict, dupRev.status)
+        assertEquals(HttpStatusCode.Created, secondCommentRes.status)
+
+        val commentsRes = client.get("/api/v1/posts/${createdPost.id}/comments")
+        assertEquals(HttpStatusCode.OK, commentsRes.status)
+        assertEquals(2, commentsRes.body<ApiResponse<List<CommentDto>>>().data?.size)
 
         // 8. Report & hide post
         val reportRes = client.post("/api/v1/reports") {

@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS pending_sync_actions (
     retry_count INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS cached_reviews (
+CREATE TABLE IF NOT EXISTS cached_comments (
     id TEXT NOT NULL PRIMARY KEY,
     post_id TEXT NOT NULL,
     place_id TEXT,
@@ -123,8 +123,7 @@ CREATE TABLE IF NOT EXISTS cached_reviews (
     author_name TEXT NOT NULL,
     author_username TEXT NOT NULL,
     author_avatar_url TEXT NOT NULL,
-    rating INTEGER NOT NULL,
-    comment TEXT NOT NULL,
+    body TEXT NOT NULL,
     created_at_epoch_ms INTEGER NOT NULL,
     updated_at_epoch_ms INTEGER NOT NULL,
     sync_status TEXT NOT NULL DEFAULT 'SYNCED'
@@ -255,17 +254,17 @@ VALUES (?, ?, ?, ?, ?);
 deletePendingSyncAction:
 DELETE FROM pending_sync_actions WHERE id = ?;
 
-selectReviewsForPost:
-SELECT * FROM cached_reviews WHERE post_id = ? ORDER BY created_at_epoch_ms DESC;
+selectCommentsForPost:
+SELECT * FROM cached_comments WHERE post_id = ? ORDER BY created_at_epoch_ms DESC;
 
-upsertReview:
-INSERT OR REPLACE INTO cached_reviews(
+upsertComment:
+INSERT OR REPLACE INTO cached_comments(
     id, post_id, place_id, author_id, author_name, author_username,
-    author_avatar_url, rating, comment, created_at_epoch_ms, updated_at_epoch_ms, sync_status
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    author_avatar_url, body, created_at_epoch_ms, updated_at_epoch_ms, sync_status
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
-deleteReviewById:
-DELETE FROM cached_reviews WHERE id = ?;
+deleteCommentById:
+DELETE FROM cached_comments WHERE id = ?;
 
 selectAllReports:
 SELECT * FROM local_reports ORDER BY created_at_epoch_ms DESC;

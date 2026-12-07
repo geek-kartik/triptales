@@ -60,7 +60,7 @@ fun PostDto.toDomain(): Post = Post(
     updatedAtEpochMs = updatedAtEpochMs
 )
 
-fun ReviewDto.toDomain(): Review = Review(
+fun CommentDto.toDomain(): Comment = Comment(
     id = id,
     postId = postId,
     placeId = placeId,
@@ -68,8 +68,7 @@ fun ReviewDto.toDomain(): Review = Review(
     authorName = authorName,
     authorUsername = authorUsername,
     authorAvatarUrl = authorAvatarUrl,
-    rating = rating,
-    comment = comment,
+    body = body,
     createdAtEpochMs = createdAtEpochMs,
     updatedAtEpochMs = updatedAtEpochMs
 )

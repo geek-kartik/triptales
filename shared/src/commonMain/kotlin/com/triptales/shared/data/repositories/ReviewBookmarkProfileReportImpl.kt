@@ -11,75 +11,71 @@ import com.triptales.shared.domain.repositories.*
 import com.triptales.shared.domain.usecases.RecommendationEngine
 import kotlinx.coroutines.flow.Flow
 
-class ReviewRepositoryImpl(
+class CommentRepositoryImpl(
     private val api: TripTalesApiClient,
     private val cache: LocalCacheDataSource,
     private val authRepository: AuthRepository
-) : ReviewRepository {
-    override suspend fun getReviews(postId: String): DataEnvelope<List<Review>> {
+) : CommentRepository {
+    override suspend fun getComments(postId: String): DataEnvelope<List<Comment>> {
         return runCatching {
-            val remote = api.getReviews(postId).map { it.toDomain() }
-            cache.saveReviews(remote)
+            val remote = api.getComments(postId).map { it.toDomain() }
+            cache.saveComments(remote)
             DataEnvelope(remote, isDemoFallback = false)
         }.getOrElse {
+            val cached = runCatching { cache.getComments(postId) }.getOrDefault(emptyList())
             DataEnvelope(
-                cache.getReviews(postId),
+                cached,
                 isDemoFallback = true,
                 syncStatus = SyncStatus.LOCAL_ONLY_DEMO
             )
         }
     }
 
-    override suspend fun addReview(postId: String, placeId: String?, rating: Int, comment: String): Result<Review> {
+    override suspend fun addComment(postId: String, placeId: String?, body: String): Result<Comment> {
         return runCatching {
-            val created = api.createReview(postId, CreateReviewBody(rating, comment.trim(), placeId)).toDomain()
-            cache.saveReview(created)
+            val created = api.createComment(postId, CreateCommentBody(body.trim(), placeId)).toDomain()
+            cache.saveComment(created)
             created
-        }.recoverCatching { err ->
-            if (err is ApiException && err.code == "DUPLICATE_REVIEW") throw err
+        }.recoverCatching {
             val user = authRepository.currentUser.value ?: LocalSeedData.demoUser
-            if (cache.getReviews(postId).any { it.authorId == user.id }) {
-                throw IllegalStateException("You already reviewed this post.")
-            }
             val now = currentEpochMillis()
-            val rev = Review(
-                id = "local-rev-$now",
+            val comment = Comment(
+                id = "local-comment-$now",
                 postId = postId,
                 placeId = placeId,
                 authorId = user.id,
                 authorName = user.name,
                 authorUsername = user.username,
                 authorAvatarUrl = user.avatarUrl,
-                rating = rating,
-                comment = comment.trim(),
+                body = body.trim(),
                 createdAtEpochMs = now,
                 updatedAtEpochMs = now
             )
-            cache.saveReview(rev, "LOCAL_ONLY_DEMO")
-            rev
+            cache.saveComment(comment, "LOCAL_ONLY_DEMO")
+            comment
         }
     }
 
-    override suspend fun editReview(postId: String, reviewId: String, rating: Int, comment: String): Result<Review> {
+    override suspend fun editComment(postId: String, commentId: String, body: String): Result<Comment> {
         return runCatching {
-            val updated = api.updateReview(postId, reviewId, UpdateReviewBody(rating, comment.trim())).toDomain()
-            cache.saveReview(updated)
+            val updated = api.updateComment(postId, commentId, UpdateCommentBody(body.trim())).toDomain()
+            cache.saveComment(updated)
             updated
         }.recoverCatching {
-            val current = cache.getReviews(postId).firstOrNull { it.id == reviewId } ?: throw it
-            val updated = current.copy(rating = rating, comment = comment.trim(), updatedAtEpochMs = currentEpochMillis())
-            cache.saveReview(updated, "LOCAL_ONLY_DEMO")
+            val current = cache.getComments(postId).firstOrNull { it.id == commentId } ?: throw it
+            val updated = current.copy(body = body.trim(), updatedAtEpochMs = currentEpochMillis())
+            cache.saveComment(updated, "LOCAL_ONLY_DEMO")
             updated
         }
     }
 
-    override suspend fun deleteReview(postId: String, reviewId: String): Result<Unit> {
+    override suspend fun deleteComment(postId: String, commentId: String): Result<Unit> {
         return runCatching {
-            api.deleteReview(postId, reviewId)
-            cache.deleteReview(reviewId)
+            api.deleteComment(postId, commentId)
+            cache.deleteComment(commentId)
             Unit
         }.recoverCatching {
-            cache.deleteReview(reviewId)
+            cache.deleteComment(commentId)
         }
     }
 }

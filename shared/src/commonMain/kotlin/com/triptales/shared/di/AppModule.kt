@@ -14,7 +14,7 @@ import com.triptales.shared.features.post.CreatePostViewModel
 import com.triptales.shared.features.post.PostDetailsViewModel
 import com.triptales.shared.features.profile.ProfileViewModel
 import com.triptales.shared.features.reporting.ReportViewModel
-import com.triptales.shared.features.review.ReviewsViewModel
+import com.triptales.shared.features.comment.CommentsViewModel
 import com.triptales.shared.features.search.ExploreViewModel
 import com.triptales.shared.features.search.PlaceDetailsViewModel
 import com.triptales.shared.features.settings.SettingsViewModel
@@ -34,7 +34,7 @@ fun sharedModule(config: AppConfig = AppConfig()): Module = module {
     single<DiscoveryProvider> { ConfigurableDiscoveryProvider(get(), get(), get(), get()) }
     single<GeocodingProvider> { ConfigurableGeocodingProvider(get(), get(), get()) }
     single<PlaceRepository> { PlaceRepositoryImpl(get(), get()) }
-    single<ReviewRepository> { ReviewRepositoryImpl(get(), get(), get()) }
+    single<CommentRepository> { CommentRepositoryImpl(get(), get(), get()) }
     single<BookmarkRepository> { BookmarkRepositoryImpl(get(), get()) }
     single<ProfileRepository> { ProfileRepositoryImpl(get(), get(), get()) }
     single<ReportRepository> { ReportRepositoryImpl(get(), get(), get()) }
@@ -44,7 +44,7 @@ fun sharedModule(config: AppConfig = AppConfig()): Module = module {
     viewModel { PlaceDetailsViewModel(get(), get()) }
     viewModel { CreatePostViewModel(get(), get(), get(), get(), get()) }
     viewModel { PostDetailsViewModel(get(), get(), get(), get()) }
-    viewModel { ReviewsViewModel(get(), get()) }
+    viewModel { CommentsViewModel(get(), get()) }
     viewModel { RecommendationsViewModel(get(), get()) }
     viewModel { BookmarksViewModel(get(), get(), get()) }
     viewModel { ProfileViewModel(get(), get(), get()) }

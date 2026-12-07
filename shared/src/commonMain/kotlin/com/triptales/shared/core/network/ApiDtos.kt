@@ -139,7 +139,7 @@ data class CreatePostBody(
 )
 
 @Serializable
-data class ReviewDto(
+data class CommentDto(
     val id: String,
     val postId: String,
     val placeId: String? = null,
@@ -147,23 +147,20 @@ data class ReviewDto(
     val authorName: String,
     val authorUsername: String,
     val authorAvatarUrl: String = "",
-    val rating: Int,
-    val comment: String,
+    val body: String,
     val createdAtEpochMs: Long = 0L,
     val updatedAtEpochMs: Long = 0L
 )
 
 @Serializable
-data class CreateReviewBody(
-    val rating: Int,
-    val comment: String,
+data class CreateCommentBody(
+    val body: String,
     val placeId: String? = null
 )
 
 @Serializable
-data class UpdateReviewBody(
-    val rating: Int,
-    val comment: String
+data class UpdateCommentBody(
+    val body: String
 )
 
 @Serializable

@@ -48,10 +48,10 @@ interface TripTalesStore {
     fun getPostsForPlace(placeId: String, viewerId: String?, lat: Double, lng: Double): List<PostDto>
     fun search(viewerId: String?, query: String, category: String?, lat: Double, lng: Double): SearchResultsDto
 
-    fun getReviewsForPost(postId: String): List<ReviewDto>
-    fun createReview(userId: String, postId: String, request: CreateReviewRequest): ReviewDto
-    fun updateReview(userId: String, postId: String, reviewId: String, request: UpdateReviewRequest): ReviewDto
-    fun deleteReview(userId: String, postId: String, reviewId: String)
+    fun getCommentsForPost(postId: String): List<CommentDto>
+    fun createComment(userId: String, postId: String, request: CreateCommentRequest): CommentDto
+    fun updateComment(userId: String, postId: String, commentId: String, request: UpdateCommentRequest): CommentDto
+    fun deleteComment(userId: String, postId: String, commentId: String)
 
     fun getRecommendations(userId: String?, lat: Double, lng: Double, radiusKm: Double): RecommendationResponseDto
 
@@ -103,7 +103,7 @@ class InMemoryTripTalesStore : TripTalesStore {
     private val settings = ConcurrentHashMap<String, UserSettingsDto>()
     private val places = ConcurrentHashMap<String, PlaceDto>()
     private val posts = ConcurrentHashMap<String, PostDto>()
-    private val reviews = ConcurrentHashMap<String, ReviewDto>()
+    private val comments = ConcurrentHashMap<String, CommentDto>()
     private val likes = ConcurrentHashMap<String, MutableSet<String>>() // postId -> userIds
     private val bookmarks = ConcurrentHashMap<String, MutableSet<String>>() // userId -> postIds
     private val hiddenPosts = ConcurrentHashMap<String, MutableSet<String>>() // userId -> postIds
@@ -120,13 +120,13 @@ class InMemoryTripTalesStore : TripTalesStore {
             posts[post.id] = post
             likes[post.id] = mutableSetOf()
         }
-        ServerSeedData.reviews.forEach { reviews[it.id] = it }
+        ServerSeedData.comments.forEach { comments[it.id] = it }
         bookmarks["user-alex"] = mutableSetOf("post-1", "post-6")
     }
 
     private fun enrichUser(user: UserDto): UserDto {
         val pCount = posts.values.count { it.authorId == user.id }
-        val rCount = reviews.values.count { it.authorId == user.id }
+        val rCount = comments.values.count { it.authorId == user.id }
         val bCount = bookmarks[user.id]?.size ?: 0
         return user.copy(postsCount = pCount, reviewsCount = rCount, bookmarksCount = bCount)
     }
@@ -135,20 +135,14 @@ class InMemoryTripTalesStore : TripTalesStore {
         val postLikes = likes[post.id] ?: emptySet()
         val isLiked = viewerId != null && postLikes.contains(viewerId)
         val isBookmarked = viewerId != null && (bookmarks[viewerId]?.contains(post.id) == true)
-        val postReviews = reviews.values.filter { it.postId == post.id }
-        val avg = if (postReviews.isNotEmpty()) {
-            (postReviews.map { it.rating }.average() * 10.0).roundToInt() / 10.0
-        } else {
-            post.rating.toDouble()
-        }
+        val postComments = comments.values.filter { it.postId == post.id }
         val dist = GeoMath.haversineKm(lat, lng, post.latitude, post.longitude)
         return post.copy(
             distanceKm = dist,
             likesCount = post.likesCount.coerceAtLeast(postLikes.size),
             isLiked = isLiked,
             isBookmarked = isBookmarked,
-            averageRating = avg,
-            reviewCount = postReviews.size.coerceAtLeast(post.reviewCount)
+            reviewCount = postComments.size.coerceAtLeast(post.reviewCount)
         )
     }
 
@@ -336,7 +330,7 @@ class InMemoryTripTalesStore : TripTalesStore {
         }
         posts.remove(postId)
         likes.remove(postId)
-        reviews.entries.removeIf { it.value.postId == postId }
+        comments.entries.removeIf { it.value.postId == postId }
         bookmarks.values.forEach { it.remove(postId) }
     }
 
@@ -418,57 +412,52 @@ class InMemoryTripTalesStore : TripTalesStore {
         )
     }
 
-    override fun getReviewsForPost(postId: String): List<ReviewDto> =
-        reviews.values.filter { it.postId == postId }.sortedByDescending { it.createdAtEpochMs }
+    override fun getCommentsForPost(postId: String): List<CommentDto> =
+        comments.values.filter { it.postId == postId }.sortedByDescending { it.createdAtEpochMs }
 
-    override fun createReview(userId: String, postId: String, request: CreateReviewRequest): ReviewDto {
+    override fun createComment(userId: String, postId: String, request: CreateCommentRequest): CommentDto {
         if (!posts.containsKey(postId)) throw DomainException("NOT_FOUND", "Post not found", 404)
-        if (request.rating !in 1..5) throw DomainException("VALIDATION_ERROR", "Rating must be 1 to 5.", 400)
-        if (request.comment.trim().length < 3) {
-            throw DomainException("VALIDATION_ERROR", "Review comment must be at least 3 characters.", 400)
-        }
-        val duplicate = reviews.values.any { it.postId == postId && it.authorId == userId }
-        if (duplicate) {
-            throw DomainException("DUPLICATE_REVIEW", "You already reviewed this post. Edit your existing review instead.", 409)
+        if (request.body.trim().length < 3) {
+            throw DomainException("VALIDATION_ERROR", "Comment must be at least 3 characters.", 400)
         }
         val user = users[userId] ?: throw DomainException("NOT_FOUND", "User not found", 404)
         val now = System.currentTimeMillis()
-        val review = ReviewDto(
-            id = "rev-${UUID.randomUUID().toString().take(8)}",
+        val comment = CommentDto(
+            id = "comment-${UUID.randomUUID().toString().take(8)}",
             postId = postId,
             placeId = request.placeId ?: posts[postId]?.placeId,
             authorId = user.id,
             authorName = user.name,
             authorUsername = user.username,
             authorAvatarUrl = user.avatarUrl,
-            rating = request.rating,
-            comment = request.comment.trim(),
+            body = request.body.trim(),
             createdAtEpochMs = now,
             updatedAtEpochMs = now
         )
-        reviews[review.id] = review
-        return review
+        comments[comment.id] = comment
+        return comment
     }
 
-    override fun updateReview(userId: String, postId: String, reviewId: String, request: UpdateReviewRequest): ReviewDto {
-        val existing = reviews[reviewId] ?: throw DomainException("NOT_FOUND", "Review not found", 404)
-        if (existing.postId != postId) throw DomainException("NOT_FOUND", "Review not found for post", 404)
-        if (existing.authorId != userId) throw DomainException("FORBIDDEN", "Only review author can edit.", 403)
-        if (request.rating !in 1..5) throw DomainException("VALIDATION_ERROR", "Rating must be 1 to 5.", 400)
+    override fun updateComment(userId: String, postId: String, commentId: String, request: UpdateCommentRequest): CommentDto {
+        val existing = comments[commentId] ?: throw DomainException("NOT_FOUND", "Comment not found", 404)
+        if (existing.postId != postId) throw DomainException("NOT_FOUND", "Comment not found for post", 404)
+        if (existing.authorId != userId) throw DomainException("FORBIDDEN", "Only comment author can edit.", 403)
+        if (request.body.trim().length < 3) {
+            throw DomainException("VALIDATION_ERROR", "Comment must be at least 3 characters.", 400)
+        }
         val updated = existing.copy(
-            rating = request.rating,
-            comment = request.comment.trim(),
+            body = request.body.trim(),
             updatedAtEpochMs = System.currentTimeMillis()
         )
-        reviews[reviewId] = updated
+        comments[commentId] = updated
         return updated
     }
 
-    override fun deleteReview(userId: String, postId: String, reviewId: String) {
-        val existing = reviews[reviewId] ?: throw DomainException("NOT_FOUND", "Review not found", 404)
-        if (existing.postId != postId) throw DomainException("NOT_FOUND", "Review not found for post", 404)
-        if (existing.authorId != userId) throw DomainException("FORBIDDEN", "Only review author can delete.", 403)
-        reviews.remove(reviewId)
+    override fun deleteComment(userId: String, postId: String, commentId: String) {
+        val existing = comments[commentId] ?: throw DomainException("NOT_FOUND", "Comment not found", 404)
+        if (existing.postId != postId) throw DomainException("NOT_FOUND", "Comment not found for post", 404)
+        if (existing.authorId != userId) throw DomainException("FORBIDDEN", "Only comment author can delete.", 403)
+        comments.remove(commentId)
     }
 
     override fun getRecommendations(userId: String?, lat: Double, lng: Double, radiusKm: Double): RecommendationResponseDto {

@@ -1,4 +1,4 @@
-package com.triptales.shared.features.review
+package com.triptales.shared.features.comment
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Flag
@@ -25,36 +26,34 @@ import androidx.lifecycle.viewModelScope
 import com.triptales.shared.core.common.Validators
 import com.triptales.shared.core.designsystem.*
 import com.triptales.shared.core.storage.currentEpochMillis
-import com.triptales.shared.domain.models.Review
+import com.triptales.shared.domain.models.Comment
 import com.triptales.shared.domain.repositories.AuthRepository
-import com.triptales.shared.domain.repositories.ReviewRepository
+import com.triptales.shared.domain.repositories.CommentRepository
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
-data class ReviewsUiState(
+data class CommentsUiState(
     val postId: String = "",
     val placeId: String? = null,
-    val reviews: List<Review> = emptyList(),
-    val averageRating: Double = 0.0,
+    val comments: List<Comment> = emptyList(),
     val currentUserId: String? = null,
-    val ratingInput: Int = 5,
-    val commentInput: String = "",
-    val editingReviewId: String? = null,
+    val bodyInput: String = "",
+    val editingCommentId: String? = null,
     val isLoading: Boolean = true,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val formMessage: String? = null
 )
 
-class ReviewsViewModel(
-    private val reviewRepository: ReviewRepository,
+class CommentsViewModel(
+    private val commentRepository: CommentRepository,
     private val authRepository: AuthRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ReviewsUiState())
-    val uiState: StateFlow<ReviewsUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(CommentsUiState())
+    val uiState: StateFlow<CommentsUiState> = _uiState.asStateFlow()
 
     fun load(postId: String, placeId: String?) {
         _uiState.update {
@@ -67,73 +66,59 @@ class ReviewsViewModel(
             )
         }
         viewModelScope.launch {
-            runCatching { reviewRepository.getReviews(postId).value }
-                .onSuccess { list -> applyReviews(list) }
+            runCatching { commentRepository.getComments(postId).value }
+                .onSuccess { list ->
+                    _uiState.update { it.copy(comments = list, isLoading = false, isSubmitting = false) }
+                }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Failed to load reviews") }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Failed to load comments") }
                 }
         }
     }
 
-    private fun applyReviews(list: List<Review>) {
-        val avg = if (list.isNotEmpty()) list.map { it.rating }.average() else 0.0
+    fun setBody(body: String) = _uiState.update { it.copy(bodyInput = body, formMessage = null) }
+
+    fun startEditing(comment: Comment) {
         _uiState.update {
             it.copy(
-                reviews = list,
-                averageRating = avg,
-                isLoading = false,
-                isSubmitting = false
-            )
-        }
-    }
-
-    fun setRating(rating: Int) = _uiState.update { it.copy(ratingInput = rating, formMessage = null) }
-    fun setComment(comment: String) = _uiState.update { it.copy(commentInput = comment, formMessage = null) }
-
-    fun startEditing(review: Review) {
-        _uiState.update {
-            it.copy(
-                editingReviewId = review.id,
-                ratingInput = review.rating,
-                commentInput = review.comment,
+                editingCommentId = comment.id,
+                bodyInput = comment.body,
                 formMessage = null
             )
         }
     }
 
     fun cancelEditing() {
-        _uiState.update { it.copy(editingReviewId = null, ratingInput = 5, commentInput = "", formMessage = null) }
+        _uiState.update { it.copy(editingCommentId = null, bodyInput = "", formMessage = null) }
     }
 
     fun submit() {
         val st = _uiState.value
-        val valRes = Validators.validateReview(st.ratingInput, st.commentInput)
+        val valRes = Validators.validateComment(st.bodyInput)
         if (!valRes.isValid) {
             _uiState.update { it.copy(formMessage = valRes.firstError) }
             return
         }
-        val editingId = st.editingReviewId
-        val previous = st.reviews
+        val editingId = st.editingCommentId
+        val previous = st.comments
         val user = authRepository.currentUser.value
-        val comment = st.commentInput.trim()
+        val body = st.bodyInput.trim()
         val now = currentEpochMillis()
         val optimistic = if (editingId != null) {
             previous.firstOrNull { it.id == editingId }?.copy(
-                rating = st.ratingInput,
-                comment = comment,
+                body = body,
                 updatedAtEpochMs = now
             ) ?: return
         } else {
-            Review(
-                id = "optimistic-review-$now",
+            Comment(
+                id = "optimistic-comment-$now",
                 postId = st.postId,
                 placeId = st.placeId,
                 authorId = user?.id ?: st.currentUserId.orEmpty(),
                 authorName = user?.name ?: "You",
                 authorUsername = user?.username ?: "you",
                 authorAvatarUrl = user?.avatarUrl.orEmpty(),
-                rating = st.ratingInput,
-                comment = comment,
+                body = body,
                 createdAtEpochMs = now,
                 updatedAtEpochMs = now
             )
@@ -145,123 +130,108 @@ class ReviewsViewModel(
         }
         _uiState.update {
             it.copy(
-                reviews = optimisticList,
-                averageRating = averageRating(optimisticList),
+                comments = optimisticList,
                 isSubmitting = true,
                 formMessage = null
             )
         }
         viewModelScope.launch {
             val result = if (editingId != null) {
-                reviewRepository.editReview(st.postId, editingId, st.ratingInput, comment)
+                commentRepository.editComment(st.postId, editingId, body)
             } else {
-                reviewRepository.addReview(st.postId, st.placeId, st.ratingInput, comment)
+                commentRepository.addComment(st.postId, st.placeId, body)
             }
             result
                 .onSuccess { saved ->
                     _uiState.update { cur ->
-                        val list = cur.reviews
+                        val list = cur.comments
                             .map { if (it.id == optimistic.id) saved else it }
                             .distinctBy { it.id }
                         cur.copy(
-                            reviews = list,
-                            averageRating = averageRating(list),
+                            comments = list,
                             isSubmitting = false,
-                            editingReviewId = null,
-                            ratingInput = 5,
-                            commentInput = ""
+                            editingCommentId = null,
+                            bodyInput = ""
                         )
                     }
                 }
                 .onFailure { err ->
                     _uiState.update {
                         it.copy(
-                            reviews = previous,
-                            averageRating = averageRating(previous),
+                            comments = previous,
                             isSubmitting = false,
-                            editingReviewId = editingId,
-                            ratingInput = st.ratingInput,
-                            commentInput = st.commentInput,
-                            formMessage = err.message ?: "Could not submit review"
+                            editingCommentId = editingId,
+                            bodyInput = st.bodyInput,
+                            formMessage = err.message ?: "Could not submit comment"
                         )
                     }
                 }
         }
     }
 
-    fun deleteReview(reviewId: String) {
+    fun deleteComment(commentId: String) {
         val st = _uiState.value
-        val previous = st.reviews
-        val optimisticList = previous.filterNot { it.id == reviewId }
-        _uiState.update {
-            it.copy(
-                reviews = optimisticList,
-                averageRating = averageRating(optimisticList),
-                formMessage = null
-            )
-        }
+        val previous = st.comments
+        val optimisticList = previous.filterNot { it.id == commentId }
+        _uiState.update { it.copy(comments = optimisticList, formMessage = null) }
         viewModelScope.launch {
-            reviewRepository.deleteReview(st.postId, reviewId)
+            commentRepository.deleteComment(st.postId, commentId)
                 .onFailure { err ->
                     _uiState.update {
                         it.copy(
-                            reviews = previous,
-                            averageRating = averageRating(previous),
-                            formMessage = err.message ?: "Could not delete review"
+                            comments = previous,
+                            formMessage = err.message ?: "Could not delete comment"
                         )
                     }
                 }
         }
     }
-
-    private fun averageRating(reviews: List<Review>): Double =
-        if (reviews.isEmpty()) 0.0 else reviews.map { it.rating }.average()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReviewsScreen(
+fun CommentsScreen(
     postId: String,
     placeId: String?,
     onBack: () -> Unit,
-    onReportReview: (String, String?) -> Unit,
-    viewModel: ReviewsViewModel = koinViewModel()
+    onReportComment: (String, String?) -> Unit,
+    viewModel: CommentsViewModel = koinViewModel()
 ) {
     LaunchedEffect(postId) { viewModel.load(postId, placeId) }
     val state by viewModel.uiState.collectAsState()
-    var reviewToDelete by remember { mutableStateOf<Review?>(null) }
+    var commentToDelete by remember { mutableStateOf<Comment?>(null) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(state.editingReviewId) {
-        if (state.editingReviewId != null) {
+    LaunchedEffect(state.editingCommentId) {
+        if (state.editingCommentId != null) {
             listState.animateScrollToItem(0)
         }
     }
 
-    reviewToDelete?.let { target ->
+    commentToDelete?.let { target ->
         AlertDialog(
-            onDismissRequest = { reviewToDelete = null },
-            title = { Text("Delete review?") },
-            text = { Text("Your review and rating will be removed. This cannot be undone.") },
+            onDismissRequest = { commentToDelete = null },
+            title = { Text("Delete comment?") },
+            text = { Text("Your comment will be removed. This cannot be undone.") },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        reviewToDelete = null
-                        viewModel.deleteReview(target.id)
+                        commentToDelete = null
+                        viewModel.deleteComment(target.id)
                     }
                 ) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { reviewToDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { commentToDelete = null }) { Text("Cancel") }
             }
         )
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Ratings & Reviews") },
+            title = { Text("Comments") },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -271,85 +241,107 @@ fun ReviewsScreen(
 
         LazyColumn(
             state = listState,
+            modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Community Rating", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            RatingStars(state.averageRating, state.reviews.size)
-                        }
-
-                        HorizontalDivider()
-
-                        Text(
-                            if (state.editingReviewId != null) "Edit your review" else "Write a review",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        InteractiveStarSelector(rating = state.ratingInput, onRatingSelected = viewModel::setRating)
-                        OutlinedTextField(
-                            value = state.commentInput,
-                            onValueChange = viewModel::setComment,
-                            label = { Text("Share helpful tips or feedback") },
-                            minLines = 2,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        state.formMessage?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (state.editingReviewId != null) {
-                                OutlinedButton(onClick = viewModel::cancelEditing) { Text("Cancel") }
-                            }
-                            Button(
-                                onClick = viewModel::submit,
-                                enabled = !state.isSubmitting
-                            ) {
-                                Text(if (state.editingReviewId != null) "Update Review" else "Submit Review")
-                            }
-                        }
-                    }
-                }
-            }
-
             when {
                 state.isLoading -> item { LoadingSkeletonList(count = 2) }
                 state.errorMessage != null -> item {
                     ErrorRetryView(state.errorMessage!!, onRetry = { viewModel.load(postId, placeId) })
                 }
-                state.reviews.isEmpty() -> item {
-                    EmptyStateView("No reviews yet", "Be the first to rate this story.")
+                state.comments.isEmpty() -> item {
+                    EmptyStateView("No comments yet", "Be the first to share your thoughts.")
                 }
                 else -> {
-                    items(state.reviews, key = { it.id }) { rev ->
-                        ReviewTile(
-                            review = rev,
-                            isOwn = rev.authorId == state.currentUserId,
-                            onEdit = { viewModel.startEditing(rev) },
-                            onDelete = { reviewToDelete = rev },
-                            onReport = { onReportReview(rev.id, rev.authorId) }
+                    items(state.comments, key = { it.id }) { comment ->
+                        CommentTile(
+                            comment = comment,
+                            isOwn = comment.authorId == state.currentUserId,
+                            onEdit = { viewModel.startEditing(comment) },
+                            onDelete = { commentToDelete = comment },
+                            onReport = { onReportComment(comment.id, comment.authorId) }
                         )
                     }
+                }
+            }
+        }
+
+        CommentComposer(
+            body = state.bodyInput,
+            isEditing = state.editingCommentId != null,
+            isSubmitting = state.isSubmitting,
+            formMessage = state.formMessage,
+            onBodyChange = viewModel::setBody,
+            onCancel = viewModel::cancelEditing,
+            onSubmit = viewModel::submit
+        )
+    }
+}
+
+@Composable
+private fun CommentComposer(
+    body: String,
+    isEditing: Boolean,
+    isSubmitting: Boolean,
+    formMessage: String?,
+    onBodyChange: (String) -> Unit,
+    onCancel: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    Surface(tonalElevation = 3.dp, shadowElevation = 8.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (isEditing) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Editing comment", style = MaterialTheme.typography.labelMedium)
+                    TextButton(onClick = onCancel) { Text("Cancel") }
+                }
+            }
+            formMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = onBodyChange,
+                    placeholder = { Text(if (isEditing) "Edit your comment..." else "Add a comment...") },
+                    minLines = 1,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                FilledIconButton(
+                    onClick = onSubmit,
+                    enabled = !isSubmitting
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = if (isEditing) "Update comment" else "Post comment"
+                    )
                 }
             }
         }
     }
 }
 
-
 @Composable
-private fun ReviewTile(
-    review: Review,
+private fun CommentTile(
+    comment: Comment,
     isOwn: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -368,21 +360,21 @@ private fun ReviewTile(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AuthorAvatar(review = review)
+                AuthorAvatar(comment = comment)
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            review.authorName,
+                            comment.authorName,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (review.isEdited) {
+                        if (comment.isEdited) {
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.primaryContainer
@@ -396,9 +388,9 @@ private fun ReviewTile(
                             }
                         }
                     }
-                    if (review.authorUsername.isNotBlank()) {
+                    if (comment.authorUsername.isNotBlank()) {
                         Text(
-                            "@${review.authorUsername}",
+                            "@${comment.authorUsername}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -406,11 +398,10 @@ private fun ReviewTile(
                         )
                     }
                 }
-                RatingStars(review.rating.toDouble())
             }
 
-            if (review.comment.isNotBlank()) {
-                Text(review.comment, style = MaterialTheme.typography.bodyMedium)
+            if (comment.body.isNotBlank()) {
+                Text(comment.body, style = MaterialTheme.typography.bodyMedium)
             }
 
             Row(
@@ -422,14 +413,14 @@ private fun ReviewTile(
                     IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
                         Icon(
                             Icons.Filled.Edit,
-                            contentDescription = "Edit review",
+                            contentDescription = "Edit comment",
                             modifier = Modifier.size(20.dp)
                         )
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
                         Icon(
                             Icons.Filled.Delete,
-                            contentDescription = "Delete review",
+                            contentDescription = "Delete comment",
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -437,7 +428,7 @@ private fun ReviewTile(
                     IconButton(onClick = onReport, modifier = Modifier.size(36.dp)) {
                         Icon(
                             Icons.Outlined.Flag,
-                            contentDescription = "Report review",
+                            contentDescription = "Report comment",
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -447,15 +438,15 @@ private fun ReviewTile(
     }
 }
 
-private val Review.isEdited: Boolean
+private val Comment.isEdited: Boolean
     get() = updatedAtEpochMs > createdAtEpochMs
 
 @Composable
-private fun AuthorAvatar(review: Review) {
-    if (review.authorAvatarUrl.isNotBlank()) {
+private fun AuthorAvatar(comment: Comment) {
+    if (comment.authorAvatarUrl.isNotBlank()) {
         AsyncImage(
-            model = review.authorAvatarUrl,
-            contentDescription = review.authorName,
+            model = comment.authorAvatarUrl,
+            contentDescription = comment.authorName,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(40.dp).clip(CircleShape)
         )
@@ -467,7 +458,7 @@ private fun AuthorAvatar(review: Review) {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
-                    review.authorName.firstOrNull()?.uppercase() ?: "?",
+                    comment.authorName.firstOrNull()?.uppercase() ?: "?",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )

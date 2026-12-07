@@ -114,7 +114,7 @@ fun ProfileScreen(
             state.user == null -> {
                 EmptyStateView(
                     title = "Signed out",
-                    subtitle = "Sign in with a local demo account to publish stories, bookmark places, and write reviews.",
+                    subtitle = "Sign in with a local demo account to publish stories, bookmark places, and share comments.",
                     actionLabel = "Demo Login as Alex",
                     onAction = { viewModel.demoSignIn("alex_explorer") }
                 )
@@ -171,7 +171,7 @@ fun ProfileScreen(
                                     horizontalArrangement = Arrangement.SpaceEvenly
                                 ) {
                                     StatTile("Posts", state.myPosts.size.coerceAtLeast(user.postsCount))
-                                    StatTile("Reviews", user.reviewsCount)
+                                    StatTile("Comments", user.reviewsCount)
                                     StatTile("Bookmarks", user.bookmarksCount, onClick = onOpenBookmarks)
                                 }
                             }

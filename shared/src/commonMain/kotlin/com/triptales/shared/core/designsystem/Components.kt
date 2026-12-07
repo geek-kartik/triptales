@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
@@ -15,7 +16,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -214,7 +214,7 @@ fun PostCard(
     onClick: () -> Unit,
     onLikeClick: () -> Unit,
     onBookmarkClick: () -> Unit,
-    onReviewClick: () -> Unit,
+    onCommentClick: () -> Unit,
     onReportClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -361,10 +361,10 @@ fun PostCard(
                         }
                         Text("${post.likesCount}", style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.width(8.dp))
-                        IconButton(onClick = onReviewClick) {
+                        IconButton(onClick = onCommentClick) {
                             Icon(
-                                imageVector = Icons.Outlined.RateReview,
-                                contentDescription = "Reviews",
+                                imageVector = Icons.AutoMirrored.Outlined.Comment,
+                                contentDescription = "Comments",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

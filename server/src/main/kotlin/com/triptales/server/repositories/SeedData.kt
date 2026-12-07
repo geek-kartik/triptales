@@ -2,7 +2,7 @@ package com.triptales.server.repositories
 
 import com.triptales.server.api.PlaceDto
 import com.triptales.server.api.PostDto
-import com.triptales.server.api.ReviewDto
+import com.triptales.server.api.CommentDto
 import com.triptales.server.api.UserDto
 
 object ServerSeedData {
@@ -275,43 +275,40 @@ object ServerSeedData {
         )
     )
 
-    val reviews = listOf(
-        ReviewDto(
-            id = "rev-1",
+    val comments = listOf(
+        CommentDto(
+            id = "comment-1",
             postId = "post-1",
             placeId = "place-lands-end",
             authorId = "user-leo",
             authorName = "Leo Sato",
             authorUsername = "leo_trails",
             authorAvatarUrl = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300",
-            rating = 5,
-            comment = "Trail stairs down to the point are steep but totally worth it on a clear morning.",
+            body = "Trail stairs down to the point are steep but totally worth it on a clear morning.",
             createdAtEpochMs = now - 3_600_000L * 3,
             updatedAtEpochMs = now - 3_600_000L * 3
         ),
-        ReviewDto(
-            id = "rev-2",
+        CommentDto(
+            id = "comment-2",
             postId = "post-1",
             placeId = "place-lands-end",
             authorId = "user-alex",
             authorName = "Alex Rivera",
             authorUsername = "alex_explorer",
             authorAvatarUrl = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=300",
-            rating = 5,
-            comment = "Best vantage point for watching ships cross under the bridge.",
+            body = "Best vantage point for watching ships cross under the bridge.",
             createdAtEpochMs = now - 3_600_000L * 2,
             updatedAtEpochMs = now - 3_600_000L * 2
         ),
-        ReviewDto(
-            id = "rev-3",
+        CommentDto(
+            id = "comment-3",
             postId = "post-2",
             placeId = "place-ferry-building",
             authorId = "user-alex",
             authorName = "Alex Rivera",
             authorUsername = "alex_explorer",
             authorAvatarUrl = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=300",
-            rating = 5,
-            comment = "Go before 10 AM if you want zero line at the bakery stall.",
+            body = "Go before 10 AM if you want zero line at the bakery stall.",
             createdAtEpochMs = now - 3_600_000L * 6,
             updatedAtEpochMs = now - 3_600_000L * 6
         )

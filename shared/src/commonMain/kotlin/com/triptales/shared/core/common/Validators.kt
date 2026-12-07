@@ -30,10 +30,10 @@ object Validators {
         return ValidationResult(errors.isEmpty(), errors)
     }
 
-    fun validateReview(rating: Int, comment: String): ValidationResult {
+    fun validateComment(body: String): ValidationResult {
         val errors = mutableListOf<String>()
-        if (rating !in 1..5) errors += "Select a rating between 1 and 5 stars."
-        if (comment.trim().length < 3) errors += "Write at least 3 characters in your review."
+        if (body.trim().length < 3) errors += "Write at least 3 characters in your comment."
+        if (body.trim().length > 1000) errors += "Comment must be 1000 characters or fewer."
         return ValidationResult(errors.isEmpty(), errors)
     }
 

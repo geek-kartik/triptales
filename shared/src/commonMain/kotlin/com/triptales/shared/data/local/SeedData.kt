@@ -238,30 +238,28 @@ object LocalSeedData {
         )
     )
 
-    val reviews = listOf(
-        Review(
-            id = "rev-1",
+    val comments = listOf(
+        Comment(
+            id = "comment-1",
             postId = "post-1",
             placeId = "place-lands-end",
             authorId = "user-leo",
             authorName = "Leo Sato",
             authorUsername = "leo_trails",
             authorAvatarUrl = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300",
-            rating = 5,
-            comment = "Trail stairs down to the point are steep but totally worth it on a clear morning.",
+            body = "Trail stairs down to the point are steep but totally worth it on a clear morning.",
             createdAtEpochMs = NOW - 3_600_000L * 3,
             updatedAtEpochMs = NOW - 3_600_000L * 3
         ),
-        Review(
-            id = "rev-2",
+        Comment(
+            id = "comment-2",
             postId = "post-1",
             placeId = "place-lands-end",
             authorId = "user-alex",
             authorName = "Alex Rivera",
             authorUsername = "alex_explorer",
             authorAvatarUrl = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=300",
-            rating = 5,
-            comment = "Best vantage point for watching ships cross under the bridge.",
+            body = "Best vantage point for watching ships cross under the bridge.",
             createdAtEpochMs = NOW - 3_600_000L * 2,
             updatedAtEpochMs = NOW - 3_600_000L * 2
         )

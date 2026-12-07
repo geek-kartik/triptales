@@ -64,11 +64,11 @@ interface PlaceRepository {
     suspend fun clearSearchHistory()
 }
 
-interface ReviewRepository {
-    suspend fun getReviews(postId: String): DataEnvelope<List<Review>>
-    suspend fun addReview(postId: String, placeId: String?, rating: Int, comment: String): Result<Review>
-    suspend fun editReview(postId: String, reviewId: String, rating: Int, comment: String): Result<Review>
-    suspend fun deleteReview(postId: String, reviewId: String): Result<Unit>
+interface CommentRepository {
+    suspend fun getComments(postId: String): DataEnvelope<List<Comment>>
+    suspend fun addComment(postId: String, placeId: String?, body: String): Result<Comment>
+    suspend fun editComment(postId: String, commentId: String, body: String): Result<Comment>
+    suspend fun deleteComment(postId: String, commentId: String): Result<Unit>
 }
 
 interface BookmarkRepository {
