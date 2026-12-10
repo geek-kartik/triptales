@@ -1,6 +1,8 @@
 package com.triptales.shared
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -121,7 +123,12 @@ fun TripTalesApp(initialDeepLinkUri: String? = null) {
                 }
             }
         ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize().padding(bottom = innerPadding.calculateBottomPadding())) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding())
+                    .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding()))
+            ) {
                 NavHost(
                     navController = navController,
                     startDestination = AppRoute.Home

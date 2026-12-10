@@ -1,5 +1,12 @@
 package com.triptales.shared.features.search
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -7,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -19,6 +27,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,6 +39,7 @@ import com.triptales.shared.core.maps.TripTalesMapView
 import com.triptales.shared.core.maps.toMapMarker
 import com.triptales.shared.domain.models.InterestCatalog
 import com.triptales.shared.domain.models.Place
+import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,51 +51,112 @@ fun ExploreScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Column {
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
+
+    val searchHints = remember { listOf("places", "stories", "categories") }
+    var hintIndex by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2500)
+            hintIndex = (hintIndex + 1) % searchHints.size
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                title = {
                     Text("Explore", fontWeight = FontWeight.Bold)
-                    Text(
-                        state.providerLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                actions = {
+                    ConnectivityStatusDot(
+                        isOnline = !state.isDemoSource,
+                        statusMessage = if (state.isDemoSource) "OSM / Local Demo discovery active — using cached/seeded data" else "Connected to discovery providers"
                     )
-                }
-            },
-            actions = {
-                ConnectivityStatusDot(
-                    isOnline = !state.isDemoSource,
-                    statusMessage = if (state.isDemoSource) "OSM / Local Demo discovery active — using cached/seeded data" else "Connected to discovery providers"
-                )
-                IconButton(onClick = viewModel::toggleMapView) {
-                    Icon(
-                        imageVector = if (state.isMapView) Icons.AutoMirrored.Filled.List else Icons.Filled.Map,
-                        contentDescription = if (state.isMapView) "List view" else "Map view"
-                    )
-                }
-            }
-        )
+                    IconButton(onClick = viewModel::toggleMapView) {
+                        Icon(
+                            imageVector = if (state.isMapView) Icons.AutoMirrored.Filled.List else Icons.Filled.Map,
+                            contentDescription = if (state.isMapView) "List view" else "Map view"
+                        )
+                    }
+                },
+                scrollBehavior = scrollBehavior
+            )
+        }
+    ) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
 
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = viewModel::onQueryChange,
-                placeholder = { Text("Search places, stories, or categories...") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
+            Surface(
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (state.query.isEmpty()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Search ",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                AnimatedContent(
+                                    targetState = searchHints[hintIndex],
+                                    transitionSpec = {
+                                        (slideInVertically { it } + fadeIn()) togetherWith
+                                            (slideOutVertically { -it } + fadeOut())
+                                    },
+                                    label = "searchHint"
+                                ) { word ->
+                                    Text(
+                                        word,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        BasicTextField(
+                            value = state.query,
+                            onValueChange = viewModel::onQueryChange,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear search")
+                        IconButton(
+                            onClick = { viewModel.onQueryChange("") },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Clear,
+                                contentDescription = "Clear search",
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+                }
+            }
 
             if (state.searchHistory.isNotEmpty() && state.query.isBlank()) {
                 Row(
@@ -191,6 +263,7 @@ fun ExploreScreen(
                     }
                 }
             }
+        }
         }
     }
 }
